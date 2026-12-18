@@ -2,6 +2,7 @@ const byId = id => document.getElementById(id);
 const canvas = byId('scene');
 const lake = byId('lake');
 const cake = byId('gateau');
+const companions = document.querySelector('.companions');
 const stage = new BirthdayStage(canvas, cake, lake);
 const melody = byId('melody');
 const sound = byId('sound');
@@ -16,7 +17,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const intro = {
   heading: 'Happy Birthday',
   message: dedication.monogram + '，十八岁生日快乐！',
-  action: '许个愿吧', icon: 'wish', hint: '轻点夜空，放一朵烟花'
+  action: '许个愿吧', icon: 'wish', hint: '轻点小伙伴或夜空，放一朵烟花'
 };
 const wish = {
   heading: 'Make a Wish', message: '闭上眼睛，许一个甜甜的愿望',
@@ -110,6 +111,13 @@ function resize() {
   const view = stage.view;
   if (view?.w===width && view.h===height && view.ratio===density && stage.backgroundSource===lake.currentSrc) return;
   stage.resize(width,height,density);
+  stage.friends.places.forEach(({x,y,size},i)=>{
+    const button = companions.children[i];
+    button.style.left = x+'px';
+    button.style.top = y+'px';
+    button.style.width = button.style.height = size+'px';
+  });
+  companions.hidden = false;
   paint();
 }
 
@@ -123,6 +131,7 @@ function change(scene) {
   state.scene = scene;
   state.snap = state.paused;
   stage.bursts.length = 0;
+  stage.friends.reset();
   stage.trail.length = 0;
   document.querySelector('h1').textContent = scene.heading;
   byId('message').textContent = scene.message;
@@ -157,21 +166,14 @@ function advance() {
 
 async function makePhoto() {
   if (!state.loaded || photo.disabled) return;
-  const friends = document.querySelector('.mark .friends');
   photo.disabled = true;
   try {
     const frame = frameState();
     const early = frame.age>=0 && frame.age<inscriptionEnd;
     if (early) stage.draw(state.time,{...frame,age:inscriptionEnd});
-    const snapshot = surface(canvas.width,canvas.height,pen=>{
-      pen.drawImage(canvas,0,0);
-      if (!friends.naturalWidth) return;
-      const height = min(canvas.height*.078,canvas.width*.155);
-      const width = height*friends.naturalWidth/friends.naturalHeight;
-      stamp(pen,friends,canvas.width/2,canvas.height*.92,width,height);
-    });
+    const snapshot = new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if (early) paint();
-    const blob = await new Promise(resolve=>snapshot.toBlob(resolve,'image/png'));
+    const blob = await snapshot;
     if (!blob || note.open) return;
     const image = new Image();
     image.alt = dedication.monogram + '的十八岁星愿夜生日留影';
@@ -219,6 +221,13 @@ function handleTap(event) {
   paint();
 }
 
+[...companions.children].forEach((button,index)=>{
+  button.addEventListener('click',()=>{
+    firstTouch();
+    stage.friends.celebrate(index,state.time,state.paused);
+    paint();
+  });
+});
 canvas.addEventListener('click', handleTap);
 canvas.addEventListener('pointermove', event => {
   if (!state.loaded) return;

@@ -134,6 +134,20 @@ button svg, .primary svg {
   fill: none;
 }
 .circle { width: 44px; }
+.companions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.companions button {
+  position: absolute;
+  translate: -50% -50%;
+  border: none;
+  border-radius: 30%;
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+}
 .side {
   font-size: var(--text-md);
   padding-inline: var(--space-md);
@@ -165,7 +179,7 @@ button svg, .primary svg {
   color: var(--color-accent-ink);
 }
 @media (hover: hover) {
-  button:not(.primary,[aria-pressed="true"]):hover { background-color: var(--color-paper-3); }
+  button:is(.circle,.side):not([aria-pressed="true"]):hover { background-color: var(--color-paper-3); }
   .primary:hover { transform: translateY(-2px); }
 }
 button:active, .primary:active { transform: scale(.965); }

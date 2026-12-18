@@ -24,11 +24,12 @@ function layout(w,h,ratio) {
   const headY = sameLine ? h*(compact ? .024 : .042) : max(portrait ? h*.122 : 0,compact ? 58 : 76);
   const sub = min(27, max(compact ? 13 : 17, min(h*.028,w*.051)));
   const subY = headY + heading*1.19 + sub*1.19 + (portrait ? .009*h : 0);
-  const below = h<=515 ? 68 : h<=665 ? 87 : max(h*.17,112);
-  const end = h-below;
-  const size = max(48,min(w*.958,h*.59,end-subY-sub*.78));
-  const y = (end+subY+sub*.78-size)*.5;
-  return {w,h,ratio,portrait,small,heading,headY,sub,subY,size,y,x:w*.5};
+  const below = compact ? 70 : h<=665 ? 99 : max(h*.17,w<=680 ? 129 : 118);
+  const room = h-below-subY-sub*.7;
+  const size = max(48,min(w*.86,h*.55,room/1.23));
+  const depth = min(size*.29,room-size);
+  const y = subY+sub*.7+(room-size-depth)*.5;
+  return {w,h,ratio,portrait,small,heading,headY,sub,subY,size,y,x:w*.5,depth};
 }
 
 // 将题字和装饰预先绘在透明图层，动画中只合成已经排好的字。
@@ -149,6 +150,7 @@ class BirthdayStage extends Sky {
     this.canvas=canvas;
     this.c=canvas.getContext('2d',{alpha:false});
     this.cake=image;
+    this.friends=new BirthdayFriends();
     this.image=background;
     this.fire=flameTexture();
     this.inkLayer=surface(456);
@@ -167,6 +169,7 @@ class BirthdayStage extends Sky {
     this.c.imageSmoothingQuality='high';
     this.background(this.image,this.view);
     this.backgroundSource=this.image.currentSrc;
+    this.friends.resize(this.view);
     // 启用缩小后的蛋糕纹理，避免每一帧缩放原始渲染图。
     const size=this.view.size*ratio;
     this.layer=surface(size,size,c=>{
@@ -406,6 +409,7 @@ class BirthdayStage extends Sky {
     this.sparkles(c,x,up,size,time,.63+.37*cake);
     if (age>=0) this.heart(c,x,up,size,time,age,still);
     this.petals(c,view,time);
+    this.friends.draw(c,time,stage,this);
     const key=heading+' '+message;
     if (!this.text.has(key)) this.text.set(key,titleLayer(view,heading,message,this.star));
     const title=this.text.get(key);
