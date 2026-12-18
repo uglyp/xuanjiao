@@ -1,0 +1,323 @@
+const byId = id => document.getElementById(id);
+const canvas = byId('scene');
+const lake = byId('lake');
+const cake = byId('gateau');
+const stage = new BirthdayStage(canvas, cake, lake);
+const melody = byId('melody');
+const sound = byId('sound');
+const motion = byId('motion');
+const screenButton = byId('screen');
+const action = byId('action');
+const read = byId('read');
+const photo = byId('photo');
+const note = byId('note');
+const portrait = byId('portrait');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const intro = {
+  heading: 'Happy Birthday',
+  message: dedication.monogram + '，十八岁生日快乐！',
+  action: '许个愿吧', icon: 'wish', hint: '轻点夜空，放一朵烟花'
+};
+const wish = {
+  heading: 'Make a Wish', message: '闭上眼睛，许一个甜甜的愿望',
+  action: '吹灭蜡烛', icon: 'wind', hint: '许好愿，就轻轻点一下蜡烛吧'
+};
+const finale = {
+  heading: 'Happy Birthday', message: '愿你永远自由，永远被爱',
+  action: '拆开情书', icon: 'envelope', hint: '我的愿望，刚好七个字'
+};
+const state = {
+  scene: intro, time: 0, start: 0, paused: reduced.matches, loaded: false, choice: null,
+  frame: null, last: null, snap: false, burstCount: 0
+};
+
+function control(button, label, icon) {
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  if (icon) button.querySelector('use').setAttribute('href','#'+icon);
+}
+
+function notice(text) {
+  const element = document.querySelector('.notice');
+  element.textContent = text;
+  clearTimeout(notice.timeout);
+  notice.timeout = setTimeout(() => { element.textContent = ''; }, 3500);
+}
+
+function syncMusic() {
+  const on = !melody.paused;
+  sound.setAttribute('aria-pressed', String(on));
+  control(sound, on ? '暂停生日曲' : '播放生日曲');
+}
+
+function music(wanted) {
+  state.choice = wanted;
+  if (!wanted || document.hidden) {
+    melody.pause();
+  } else {
+    melody.play().catch(error => {
+      if (error.name === 'AbortError') return;
+      state.choice = false;
+      syncMusic();
+      notice('暂时无法播放音乐，请轻点音符重试');
+    });
+  }
+}
+
+function firstTouch() {
+  if (state.choice === null) music(true);
+}
+
+function frameState() {
+  const elapsed = state.time - state.start;
+  const frozen = state.snap;
+  return {
+    heading: state.scene.heading, message: state.scene.message,
+    age: state.scene === finale ? (frozen ? inscriptionEnd : elapsed) : -1,
+    light: state.scene === wish ? (frozen ? 1 : smooth(0,1,elapsed)) : 0,
+    still: state.paused
+  };
+}
+
+function paint() {
+  if (state.loaded) stage.draw(state.time,frameState());
+}
+
+function schedule() {
+  cancelAnimationFrame(state.frame);
+  state.last = null;
+  if (state.loaded && !document.hidden && !state.paused && !note.open && !portrait.open) {
+    state.frame = requestAnimationFrame(tick);
+  }
+}
+
+function tick(now) {
+  if (state.last === null) state.last = now;
+  const delta = now - state.last;
+  if (delta >= 1000 / 60 - .75) {
+    state.time += min(.12,delta/1000);
+    state.last = now;
+    paint();
+  }
+  state.frame = requestAnimationFrame(tick);
+}
+
+function resize() {
+  if (!state.loaded) return;
+  const {clientWidth: width, clientHeight: height} = canvas;
+  if (!width || !height) return;
+  const density = min(window.devicePixelRatio || 1, 2.5, sqrt(3400000/(width*height)));
+  const view = stage.view;
+  if (view?.w===width && view.h===height && view.ratio===density && stage.backgroundSource===lake.currentSrc) return;
+  stage.resize(width,height,density);
+  paint();
+}
+
+function refreshMotion() {
+  control(motion,state.paused ? '播放动画' : '暂停动画',state.paused ? 'play' : 'pause');
+  schedule();
+}
+
+function change(scene) {
+  state.start = state.time;
+  state.scene = scene;
+  state.snap = state.paused;
+  stage.bursts.length = 0;
+  stage.trail.length = 0;
+  document.querySelector('h1').textContent = scene.heading;
+  byId('message').textContent = scene.message;
+  canvas.setAttribute('aria-label', scene===finale
+    ? '烛光汇成一颗心，星星在心里一笔一笔写下「' + dedication.monogram + '」。我爱你。'
+    : '星光下的双层玫瑰生日蛋糕，点着写有 18 的金色蜡烛。轻点夜空会有烟花。');
+  byId('hint').textContent = scene.hint;
+  action.querySelector('span').textContent = scene.action;
+  action.querySelector('use').setAttribute('href','#'+scene.icon);
+  const again = scene !== intro;
+  const sideLabel = again ? '重新点燃' : '给' + dedication.monogram + '的信';
+  read.querySelector('span').textContent = sideLabel;
+  control(read, sideLabel,again ? 'again' : 'envelope');
+  melody.volume = scene === wish ? .36 : .64;
+  paint();
+}
+
+function openDialog(dialog) {
+  dialog.showModal();
+  dialog.querySelector('article')?.scrollTo(0,0);
+  schedule();
+}
+
+function advance() {
+  firstTouch();
+  if (state.scene === finale) {
+    openDialog(note);
+  } else {
+    change(state.scene === intro ? wish : finale);
+  }
+}
+
+async function makePhoto() {
+  if (!state.loaded || photo.disabled) return;
+  const friends = document.querySelector('.mark .friends');
+  photo.disabled = true;
+  try {
+    const frame = frameState();
+    const early = frame.age>=0 && frame.age<inscriptionEnd;
+    if (early) stage.draw(state.time,{...frame,age:inscriptionEnd});
+    const snapshot = surface(canvas.width,canvas.height,pen=>{
+      pen.drawImage(canvas,0,0);
+      if (!friends.naturalWidth) return;
+      const height = min(canvas.height*.078,canvas.width*.155);
+      const width = height*friends.naturalWidth/friends.naturalHeight;
+      stamp(pen,friends,canvas.width/2,canvas.height*.92,width,height);
+    });
+    if (early) paint();
+    const blob = await new Promise(resolve=>snapshot.toBlob(resolve,'image/png'));
+    if (!blob || note.open) return;
+    const image = new Image();
+    image.alt = dedication.monogram + '的十八岁星愿夜生日留影';
+    image.src = URL.createObjectURL(blob);
+    portrait.querySelector('img')?.remove();
+    portrait.prepend(image);
+    portrait.querySelector('a').href=image.src;
+    openDialog(portrait);
+  } catch {
+    notice('无法生成照片，可以用系统截屏留住这一刻');
+  } finally {
+    photo.disabled = false;
+  }
+}
+
+function refreshScreen() {
+  const active = document.fullscreenElement || document.webkitFullscreenElement;
+  control(screenButton,active ? '退出全屏' : '进入全屏',active ? 'contract' : 'expand');
+}
+
+async function toggleScreen() {
+  const root = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    }
+  } catch {
+    notice('当前浏览器不支持全屏，仍然可以许愿');
+  }
+}
+
+function handleTap(event) {
+  if (!state.loaded) return;
+  const {w: width,h: height,size,y: top} = stage.view;
+  const px = event.offsetX, py = event.offsetY;
+  if (state.scene !== finale && abs(px-width/2)<size*.43 && py>top && py<top+size*.97) {
+    advance();
+    return;
+  }
+  firstTouch();
+  if (state.paused) stage.bursts.length = 0;
+  stage.burst(px/width,py/height,state.time-(state.paused ? .81 : 0),.225,state.burstCount++%3);
+  paint();
+}
+
+canvas.addEventListener('click', handleTap);
+canvas.addEventListener('pointermove', event => {
+  if (!state.loaded) return;
+  const {x: center,size,y: top} = stage.view;
+  const inside = abs(event.offsetX-center)<size*.43 && event.offsetY>top && event.offsetY<top+size*.97;
+  canvas.style.cursor = state.scene!==finale && inside ? 'pointer' : 'crosshair';
+  if (state.paused || stage.trail.length>50) return;
+  stage.trail.push({x:event.offsetX,y:event.offsetY,t:state.time,size:Math.random()*13+6});
+});
+action.addEventListener('click',advance);
+read.addEventListener('click',()=>{
+  if (state.scene === intro) {
+    firstTouch();
+    openDialog(note);
+  } else {
+    change(intro);
+  }
+});
+sound.addEventListener('click',()=>music(!state.choice));
+melody.addEventListener('play',syncMusic);
+melody.addEventListener('pause',syncMusic);
+motion.addEventListener('click',()=>{
+  state.paused = !state.paused;
+  if (!state.paused && state.snap) {
+    state.start = state.time - inscriptionEnd;
+    state.snap = false;
+  }
+  refreshMotion();
+});
+photo.addEventListener('click',makePhoto);
+portrait.addEventListener('close',()=>{
+  const link = portrait.querySelector('a');
+  URL.revokeObjectURL(link.href);
+  link.removeAttribute('href');
+  portrait.querySelector('img')?.remove();
+});
+screenButton.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+screenButton.addEventListener('click',toggleScreen);
+for (const type of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(type,refreshScreen);
+for (const dialog of [portrait,note]) {
+  dialog.querySelector('.close').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click', event=>{
+    if (event.target!==dialog) return;
+    const rect=dialog.getBoundingClientRect();
+    if (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) dialog.close();
+  });
+  dialog.addEventListener('close',schedule);
+}
+
+byId('letter-heading').textContent = '写给十八岁的' + dedication.monogram;
+byId('salutation').textContent = dedication.name + '，十八岁生日快乐！';
+byId('promise').textContent = '你名字里的「' + dedication.monogram + '」刚好七笔。我把愿望藏了进去，一笔一个字。';
+byId('my-wish').textContent = dedication.wish;
+for (const line of dedication.letter) {
+  const para = document.createElement('p');
+  para.textContent = line;
+  byId('prose').append(para);
+}
+note.querySelector('.sign span').textContent = dedication.sign + ' ♡';
+document.addEventListener('keydown',event => {
+  if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
+  const key = event.key.toLowerCase();
+  if (key === 'm') music(!state.choice);
+  if (note.open || portrait.open) return;
+  if (key === 'f' && !screenButton.hidden) toggleScreen();
+  if (key === ' ' && !event.target.closest('button,a')) {
+    event.preventDefault();
+    advance();
+  }
+  if (key === 'escape' && !document.fullscreenElement && state.scene!==intro) change(intro);
+});
+document.addEventListener('visibilitychange',()=>{
+  if (state.choice) music(true);
+  schedule();
+});
+reduced.addEventListener?.('change',event=>{
+  if (event.matches!==state.paused) motion.click();
+});
+window.addEventListener('resize',resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+lake.addEventListener('load',resize);
+window.addEventListener('pagehide',()=>{ melody.pause(); cancelAnimationFrame(state.frame); });
+window.addEventListener('pageshow',event=>{
+  if (!event.persisted) return;
+  if (state.choice) music(true);
+  schedule();
+});
+
+change(intro);
+refreshMotion();
+Promise.all([
+  cake.decode(),lake.decode(),
+  document.fonts.load('72px "Great Vibes"'),
+  document.fonts.load('20px "WenKai"')
+]).then(()=>{
+  state.loaded=true;
+  resize();
+  document.body.classList.add('painted');
+  schedule();
+}).catch(()=>{
+  notice('资源加载失败，请使用浏览器重新打开完整的生日网页');
+});

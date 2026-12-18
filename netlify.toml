@@ -1,0 +1,8 @@
+[build]
+  command = "node art/build.cjs"
+  publish = "dist/site"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

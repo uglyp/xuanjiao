@@ -1,0 +1,8 @@
+.DS_Store
+.hallmark/
+.netlify/
+__pycache__/
+node_modules/
+dist/
+.env
+.env.*

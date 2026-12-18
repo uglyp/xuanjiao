@@ -1,0 +1,23 @@
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: oklch(17% .046 302); --color-paper-2: oklch(24% .057 319); --color-paper-3: oklch(30% .07 320);
+  --color-ink: oklch(97% .025 66); --color-ink-2: oklch(89% .064 57); --color-muted: oklch(90% .032 8);
+  --color-rule: oklch(83% .074 31); --color-glass: oklch(18% .045 316 / .54);
+  --color-accent: oklch(84% .099 9); --color-accent-ink: oklch(29% .105 358); --color-focus: oklch(89% .171 79);
+  --color-peach: oklch(94% .054 55); --color-outline: oklch(91% .06 56 / .46);
+  --color-shade: oklch(12% .036 300 / .66); --color-rose-shadow: oklch(60% .19 7 / .48);
+  --color-letter: oklch(97% .034 59); --color-pen: oklch(32% .07 8); --color-seal: oklch(44% .136 7);
+  --color-blush: oklch(93% .053 32); --color-cream: oklch(99% .02 68);
+  --font-display: "Great Vibes", cursive; --font-body: "WenKai", "Kaiti SC", KaiTi, "Songti SC", serif;
+  --space-stage: clamp(var(--space-md), 3.2vmin, var(--space-xl));
+  --space-edge: max(var(--space-stage), 3.15vw);
+  --radius-card: 4px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: -0.02em;
+}

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 420 160">
+  <defs>
+    <linearGradient id="milk" x2=".25" y2="1">
+      <stop stop-color="#fff"/><stop offset=".72" stop-color="#fffaf4"/><stop offset="1" stop-color="#ffded3"/>
+    </linearGradient>
+    <linearGradient id="pink" x2=".12" y2="1">
+      <stop stop-color="#ffc3cd"/><stop offset=".55" stop-color="#ff91ae"/><stop offset="1" stop-color="#f57599"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x2="0" y2="1">
+      <stop stop-color="#ff7787"/><stop offset=".5" stop-color="#fa425f"/><stop offset="1" stop-color="#d42951"/>
+    </linearGradient>
+    <radialGradient id="plush" cx=".47" cy=".31" r=".7">
+      <stop stop-color="#fff3d8"/><stop offset=".66" stop-color="#f4d3ae"/><stop offset="1" stop-color="#d99f7e"/>
+    </radialGradient>
+    <radialGradient id="rouge">
+      <stop stop-color="#ff7789" stop-opacity=".8"/><stop offset="1" stop-color="#ff99a3" stop-opacity="0"/>
+    </radialGradient>
+    <g id="blush" stroke="none">
+      <ellipse rx="14" ry="7" fill="url(#rouge)"/>
+      <path d="M-4 1l1-2m4 2 1-2" stroke="#f97887" stroke-width="1.6"/>
+    </g>
+    <g id="eye" stroke="none">
+      <ellipse rx="4.1" ry="5.7" fill="#462529"/><circle cx="-1" cy="-2" r="1.3" fill="white"/>
+    </g>
+    <path id="heart" d="M0 9C-24-6-6-16 0-6 6-16 24-6 0 9Z" fill="url(#ribbon)" stroke="#ac3452" stroke-width="1.6"/>
+    <path id="shine" d="M0-13Q1-1 10 0 1 1 0 13-1 1-10 0-1-1 0-13" fill="#ffd56c" stroke="#fff8dc" stroke-width="2"/>
+    <path id="ear" d="M-35 60Q-56 51-69 92C-83 138-56 151-44 126Q-37 107-32 86" fill="url(#plush)"/>
+    <path id="paw" d="M-14 3C-14-17 15-17 14 3C13 16-14 16-14 3Z" fill="url(#milk)"/>
+    <path id="flower" d="M0-12C9-30 25-14 15-4 33-3 24 19 10 12 11 29-12 28-10 12-27 19-31-3-15-5-26-17-7-28 0-12Z" fill="url(#milk)"/>
+  </defs>
+  <g stroke="#633340" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.7">
+    <use xlink:href="#shine" transform="translate(31 58) rotate(-9)"/>
+    <use xlink:href="#shine" transform="translate(389 84) scale(.8)"/>
+    <use xlink:href="#shine" transform="translate(157 28) scale(.7)"/>
+    <use xlink:href="#heart" transform="translate(74 27) rotate(-18) scale(.85)"/>
+    <use xlink:href="#heart" transform="translate(262 26) rotate(16) scale(.78)"/>
+    <use xlink:href="#heart" transform="translate(393 52) rotate(12) scale(.59)"/>
+    <g fill="#ffc863" stroke="none">
+      <circle cx="46" cy="38" r="3"/><circle cx="138" cy="20" r="2.8"/>
+      <circle cx="282" cy="40" r="2.8"/><circle cx="382" cy="66" r="2.7"/>
+      <circle cx="29" cy="129" r="3"/><circle cx="399" cy="121" r="3"/>
+    </g>
+    <g transform="translate(95 91) rotate(6)">
+      <path d="M-52-14Q-62-41-48-51Q-40-55-19-42Q0-46 18-42Q48-61 51-45Q55-34 51-17C69 21 44 39 1 39S-69 23-52-14Z" fill="url(#milk)"/>
+      <path d="M-47 2l-19-3m20 12-17 2m21 6-17 8M47 2l16-4m-17 12 15 2m-19 6 17 8" fill="none"/>
+      <use xlink:href="#eye" x="-27" y="6"/><use xlink:href="#eye" x="27" y="6"/>
+      <use xlink:href="#blush" x="-33" y="16"/><use xlink:href="#blush" x="33" y="16"/>
+      <ellipse cy="13" rx="6.4" ry="4.7" fill="#ffce60" stroke-width="2.8"/>
+      <g transform="translate(35 -35) rotate(20)" fill="url(#ribbon)">
+        <path d="M-4-5Q-34-34-33-3Q-34 31-4 6M5-5Q35-33 33-1Q33 30 5 6Z"/>
+        <path d="M-9-5C-24-10-23 8-9 5M9-5C24-10 23 8 9 5" fill="none" stroke-width="2.6"/>
+        <circle r="11.6"/>
+        <path d="M-27-6q0-10 7-7M-5-3q1-3 4-3M22-11q5-2 5 5" fill="none" stroke="#ffc6bf" stroke-width="3"/>
+      </g>
+      <use xlink:href="#paw" x="-29" y="37"/><use xlink:href="#paw" x="27" y="36"/>
+    </g>
+    <g transform="translate(325 91) rotate(-6)">
+      <path d="M-48-26C-56-25-55-39-43-54Q-29-69-12-46L1-44C4-106 52-90 30-40C73-24 74 40 0 41C-63 43-77 2-48-26Z" fill="url(#pink)"/>
+      <path d="M-50-27q15-3 20-14" fill="none"/>
+      <path d="M10-55q4-18 15-19M-48-8q2-8 7-10" fill="none" stroke="#ffd9de" stroke-width="5"/>
+      <path d="M-44 9C-44-10-24-13 1-12C29-12 43-7 43 10C44 39-45 43-44 9Z" fill="url(#milk)" stroke-width="3"/>
+      <use xlink:href="#eye" x="-23" y="7"/><use xlink:href="#eye" x="23" y="7"/>
+      <use xlink:href="#blush" transform="translate(-29 16) scale(.8)"/><use xlink:href="#blush" transform="translate(29 16) scale(.8)"/>
+      <ellipse cy="11" rx="5.3" ry="3.6" fill="#ffca58" stroke-width="2.4"/>
+      <path d="M-5 18q5 6 10 0" stroke-width="2.4" fill="none"/>
+      <g transform="translate(-24 -31) rotate(-12)" stroke-width="3">
+        <use xlink:href="#flower"/><circle r="7.6" fill="#ffd269"/>
+      </g>
+      <use xlink:href="#paw" x="-27" y="36"/><use xlink:href="#paw" x="29" y="37"/>
+    </g>
+    <g transform="translate(210 0)" stroke="#794339">
+      <use xlink:href="#ear"/><use xlink:href="#ear" transform="scale(-1 1)"/>
+      <path d="M-56 79q-26 62 0 49M56 79q26 62 0 49" fill="#f0ad99" stroke="none"/>
+      <path d="M-46 75C-45 50-30 38-12 36L-15 32Q-14 29-5 33Q-9 21 5 31Q18 26 13 36C35 39 45 57 46 75C53 125-53 125-46 75Z" fill="url(#plush)"/>
+      <path d="M-31 56l4-5m2 6 3-3m46-3 3 3m-56 40 3 2m55-2-4 3" fill="none" stroke="#cd9277" stroke-width="2"/>
+      <use xlink:href="#blush" x="-29" y="84"/><use xlink:href="#blush" x="29" y="84"/>
+      <use xlink:href="#eye" transform="translate(-21 74) scale(1.1 .93)"/><use xlink:href="#eye" transform="translate(21 74) scale(1.1 .93)"/>
+      <ellipse cy="87" rx="17" ry="13" fill="#fff0d9" stroke="none"/>
+      <path d="M0 84v5q-4 6-8 1m8-1q4 6 8 1" fill="none" stroke-width="2.5"/>
+      <path d="M0 85Q-16 75 0 75T0 85Z" fill="#f0898d" stroke-width="2.2"/>
+      <rect x="-41" y="105" width="82" height="47" rx="6" fill="#ffcab9"/>
+      <path d="M-39 148l28-23h22l28 23" stroke="#cb766c" stroke-width="2" fill="#ffe1cb"/>
+      <path d="M-40 109Q-40 105-35 105H35Q40 105 40 109L4 131Q0 134-4 131Z" fill="#fff4df" stroke-width="3"/>
+      <use xlink:href="#heart" y="128"/>
+      <ellipse cx="-41" cy="128" rx="12" ry="15" transform="rotate(-28 -41 128)" fill="url(#plush)"/>
+      <ellipse cx="41" cy="128" rx="12" ry="15" transform="rotate(28 41 128)" fill="url(#plush)"/>
+    </g>
+    <use xlink:href="#shine" transform="translate(133 144) scale(.69)"/>
+    <use xlink:href="#shine" transform="translate(287 144) scale(.69)"/>
+  </g>
+</svg>

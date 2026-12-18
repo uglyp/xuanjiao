@@ -1,0 +1,423 @@
+function flameTexture() {
+  return surface(120, 200, c => {
+    c.beginPath();
+    c.moveTo(66, 5);
+    c.bezierCurveTo(33, 72, 6, 109, 22, 160);
+    c.bezierCurveTo(36, 206, 89, 199, 97, 156);
+    c.bezierCurveTo(108, 101, 64, 57, 66, 5);
+    const halo = c.createRadialGradient(59,137,7,61,109,104);
+    halo.addColorStop(0, '#fffeef');
+    halo.addColorStop(.35, '#fff8b4');
+    halo.addColorStop(.66, '#ffb126');
+    halo.addColorStop(1, '#ff5a13');
+    c.fillStyle=halo;
+    c.fill();
+  });
+}
+
+function layout(w,h,ratio) {
+  const portrait = w/h < .9;
+  const small = min(1.62, max(.67, min(w/515,h/770)));
+  const compact = h<=515;
+  const heading = min(w*.132,h*.122);
+  const sameLine = (w-7*heading)*.5 > (w<=600 && compact ? 116 : 164)+max(16,w*.033);
+  const headY = sameLine ? h*(compact ? .024 : .042) : max(portrait ? h*.122 : 0,compact ? 58 : 76);
+  const sub = min(27, max(compact ? 13 : 17, min(h*.028,w*.051)));
+  const subY = headY + heading*1.19 + sub*1.19 + (portrait ? .009*h : 0);
+  const below = h<=515 ? 68 : h<=665 ? 87 : max(h*.17,112);
+  const end = h-below;
+  const size = max(48,min(w*.958,h*.59,end-subY-sub*.78));
+  const y = (end+subY+sub*.78-size)*.5;
+  return {w,h,ratio,portrait,small,heading,headY,sub,subY,size,y,x:w*.5};
+}
+
+// 将题字和装饰预先绘在透明图层，动画中只合成已经排好的字。
+function titleLayer(view, heading, message, star) {
+  const {w,h,ratio,sub,subY,x,headY} = view;
+  return surface(w*ratio,(subY+sub*1.75)*ratio,c=>{
+    c.scale(ratio,ratio);
+    c.textAlign='center';
+    c.textBaseline='alphabetic';
+    const fontSize = view.heading;
+    const cy=headY+.795*fontSize;
+    c.font=fontSize+'px "Great Vibes", cursive';
+    const span=min(c.measureText(heading).width,w*.87);
+    const fill=c.createLinearGradient(0,headY,0,headY+fontSize*1.14);
+    fill.addColorStop(0,'#ffe0ad');
+    fill.addColorStop(.36,'#fff8e7');
+    fill.addColorStop(.62,'#ffead2');
+    fill.addColorStop(1,'#f98ca1');
+    c.fillStyle=fill;
+    c.shadowColor='#ff8e71a1';
+    c.shadowBlur=fontSize*.171*ratio;
+    c.fillText(heading,x,cy,span);
+    c.shadowBlur=0;
+    c.strokeStyle='#ffebd3';
+    c.lineWidth=fontSize*.004;
+    c.strokeText(heading,x,cy,span);
+    const mid=headY+fontSize*.56;
+    for (const side of [-1,1]) {
+      const p=x+side*(span*.5+fontSize*.208);
+      stamp(c,star,p,mid,fontSize*.194,fontSize*.245);
+      stamp(c,star,p+side*fontSize*.114,mid-fontSize*.137,fontSize*.087,fontSize*.109);
+      stamp(c,star,p+side*fontSize*.143,mid+fontSize*.082,fontSize*.053,fontSize*.065);
+    }
+    c.save();
+    c.translate(x,subY);
+    c.textBaseline='middle';
+    c.font=sub+'px "WenKai", serif';
+    if ('letterSpacing' in c) c.letterSpacing=(sub*.12)+'px';
+    const line=min(c.measureText(message).width,w*.78);
+    c.fillStyle='#ffe6cb';
+    c.shadowBlur=9*ratio;
+    c.shadowColor='#2e0617';
+    c.fillText(message,0,0,line);
+    c.shadowBlur=0;
+    for (const side of [-1,1]) {
+      c.save();
+      c.scale(side,1);
+      const begin=line*.5+sub*.55;
+      const end=min(begin+sub*3.3,w*.47);
+      const ink=c.createLinearGradient(begin,0,end,0);
+      ink.addColorStop(0,'#ffdbabfc');
+      ink.addColorStop(1,'#ffbc9500');
+      c.strokeStyle=ink;
+      c.lineWidth=.88;
+      c.beginPath();
+      c.moveTo(begin,0);
+      c.lineTo(end,0);
+      c.stroke();
+      stamp(c,star,begin,0,sub*.36,sub*.36,1);
+      c.restore();
+    }
+    c.restore();
+  });
+}
+
+const inscriptionEnd = 4;
+const strokes = [
+  ['M7 26Q28 25 47 21', 'M6 23Q17 25 42 18Q48 18 49 23Q46 24 16 29Q8 31 6 23Z'],
+  ['M28 5Q24 23 12 51L43 47', 'M24 4Q28 2 33 7Q26 24 16 48L40 43Q45 42 46 48L14 55Q6 55 10 48Q28 9 24 4Z'],
+  ['M30 35Q32 62 29 94', 'M26 34Q29 32 35 36L33 86Q33 103 25 91Q29 44 26 34Z'],
+  ['M5 74Q21 71 46 59', 'M3 72Q17 71 45 58Q53 56 43 63Q26 73 10 79Q7 79 3 72Z'],
+  ['M52 20Q73 19 91 15', 'M50 17Q63 19 86 12Q91 12 93 17L57 23Q52 23 50 17Z'],
+  ['M48 49Q74 45 97 44', 'M46 46Q55 48 90 40Q96 40 98 46Q70 47 54 52Q49 52 46 46Z'],
+  ['M71 18Q72 57 70 96', 'M67 18L74 16Q76 87 71 96Q66 90 67 79Q69 39 67 18Z']
+].map(([route,outline])=>{
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',route);
+  return {path,length:path.getTotalLength(),line:new Path2D(route),ink:new Path2D(outline)};
+});
+
+function inscription(layer,age) {
+  let tip;
+  const pen=layer.getContext('2d');
+  pen.clearRect(0,0,layer.width,layer.height);
+  pen.save();
+    pen.scale(4,4);
+    pen.translate(7,7);
+    const gold=pen.createLinearGradient(0,0,22,100);
+    gold.addColorStop(0,'#ffd186');
+    gold.addColorStop(.39,'#fffde8');
+    gold.addColorStop(.74,'#ffe4bd');
+    gold.addColorStop(1,'#ff91ae');
+    pen.lineWidth=20;
+    pen.fillStyle=pen.strokeStyle=gold;
+    strokes.forEach((stroke,index)=>{
+      const start=1.25+index*.32;
+      const progress=smooth(start,start+.305,age);
+      if (!progress) return;
+      if (progress===1) {
+        pen.fill(stroke.ink);
+        return;
+      }
+      const distance=progress*stroke.length;
+      tip=stroke.path.getPointAtLength(distance);
+      pen.save();
+      pen.clip(stroke.ink);
+      pen.setLineDash([distance,stroke.length+1]);
+      pen.stroke(stroke.line);
+      pen.restore();
+    });
+  pen.restore();
+  return tip;
+}
+
+class BirthdayStage extends Sky {
+  constructor(canvas,image,background) {
+    super();
+    this.canvas=canvas;
+    this.c=canvas.getContext('2d',{alpha:false});
+    this.cake=image;
+    this.image=background;
+    this.fire=flameTexture();
+    this.inkLayer=surface(456);
+    this.signed=false;
+    this.inkShade=bloom('#3a0b37');
+    this.text=new Map();
+    this.trail=[];
+  }
+
+  resize(w,h,ratio) {
+    if (w<=0 || h<=0) return;
+    this.view=layout(w,h,ratio);
+    this.canvas.width=Math.round(w*ratio);
+    this.canvas.height=Math.round(h*ratio);
+    this.c.setTransform(ratio,0,0,ratio,0,0);
+    this.c.imageSmoothingQuality='high';
+    this.background(this.image,this.view);
+    this.backgroundSource=this.image.currentSrc;
+    // 启用缩小后的蛋糕纹理，避免每一帧缩放原始渲染图。
+    const size=this.view.size*ratio;
+    this.layer=surface(size,size,c=>{
+      c.imageSmoothingQuality='medium';
+      if (this.cake.naturalWidth) c.drawImage(this.cake,0,0,size,size);
+    });
+    this.text.clear();
+  }
+
+  // 星光在蛋糕托盘下方旋转。倒影按高度分段漂移，随着湖面波纹明灭。
+  water(c,x,base,size,t,glow) {
+    const h=size*.169;
+    c.globalCompositeOperation='lighter';
+    stamp(c,this.rose,x,base,size*1.53,size*.288,.53);
+    stamp(c,this.warm,x,base+size*.009,size*1.29,size*.186,.83);
+    c.globalCompositeOperation='source-over';
+    if (glow>0) {
+      const u=this.layer.width;
+      for (let j=0;j<30;j++) {
+        const a=j/30;
+        const delta = (sin(t*2.1+j*73.31)+.5*sin(t*5.51+j*413))*.014*a;
+        c.globalAlpha=(1-a)*.235*glow;
+        c.drawImage(this.layer,0,(.963-a*.751)*u,u,.019*u,x+size*(delta-.5),base+a*h,size,h/30+.33);
+      }
+      c.globalAlpha=1;
+    }
+    c.globalCompositeOperation='lighter';
+    for (let k=0;k<3;k++) {
+      c.beginPath();
+      c.ellipse(x,base,size*(.451+k*.094+.026*sin(t+k)),size*(.034+k*.022),0,0,tau);
+      c.strokeStyle=['#ff9c7683','#ffd19673','#ffabc449'][k];
+      c.lineWidth=size*.00163;
+      c.stroke();
+    }
+    for (let i=0;i<233;i++) {
+      const {p,s,r,v}=this.points[i];
+      const angle=p+t*(.16+r*.41);
+      const a=x+cos(angle)*size*(.375+v*.268);
+      const b=base+sin(angle)*size*(.039+v*.047);
+      const d=(.005+.019*s*s)*size;
+      const power=.47+.45*cos(p+6*t+s*12);
+      stamp(c,i%2 ? this.warm : this.light,a,b,d*1.89,d*.81,power);
+      if (s>.941) stamp(c,this.star,a,b,d*1.47,d*1.62,power);
+    }
+    c.globalCompositeOperation='source-over';
+  }
+
+  candles(c,x,y,size,t,intensity) {
+    if (intensity<=.015) return;
+    for (const [i,offset] of [-.077,.078].entries()) {
+      const a=x+offset*size, b=y+.162*size;
+      const shimmer=sin(t*9.1+4*i)+.61*cos(t*15.35+i);
+      const h=size*(.085+.0032*shimmer)*intensity;
+      const lean=.069*sin(7.72*t+i*3)-.092+1.29*(1-intensity);
+      const u=a+sin(lean)*h*.47;
+      const v=b-h*.47*cos(lean);
+      c.globalCompositeOperation='lighter';
+      stamp(c,this.rose,u,v,size*.48,size*.56,.32*intensity);
+      stamp(c,this.gold,u,v,size*.329,size*.357,(.76+shimmer*.049)*intensity);
+      stamp(c,this.warm,u,v,size*.167,size*.211,.67*intensity);
+      stamp(c,this.warm,u,v,size*.264,size*.006,.32*intensity);
+      c.globalCompositeOperation='source-over';
+      stamp(c,this.fire,u,v,.51*h,h,intensity,lean);
+      c.globalCompositeOperation='lighter';
+      stamp(c,this.gold,u,v,.78*h,1.28*h,intensity);
+      stamp(c,this.light,u,v,.37*h,.85*h,intensity);
+      c.globalCompositeOperation='source-over';
+    }
+  }
+
+  // 用扁椭圆确定前后遮挡，把光丝放在蛋糕后方和正面两个绘制阶段。
+  orbit(c,x,y,s,t,opacity,front) {
+    if (opacity<.01) return;
+    c.globalCompositeOperation='lighter';
+    const spin=t*.37;
+    for (let k=0;k<2;k++) {
+      const radius=(k ? .629 : .529)*s;
+      const base=y+s*(k ? .798 : .622);
+      const tilt=k ? -.205 : .131;
+      const curve=k ? .126 : .174;
+      const place=(u,delta=0)=>{
+        const a=cos(u);
+        const b=sin(u);
+        return [x+radius*a,base+s*(a*tilt+b*curve+delta)];
+      };
+      if (front && k===0) continue;
+      const start=front ? .009 : Math.PI;
+      const len=front ? Math.PI-.018 : Math.PI;
+      const strength=(k ? 1 : .69)*opacity;
+      for (let j=0;j<6;j++) {
+        c.beginPath();
+        for (let m=0;m<=86;m++) {
+          const a=start+len*m/86;
+          const p=place(a,(j-2.5)*.0061*(1+sin(a*2-t*.87)*.71));
+          c.lineTo(...p);
+        }
+        c.lineWidth=(j===3 ? .00267 : .00113)*s;
+        c.strokeStyle=j===3?'#ffddb1':'#ffa8ba';
+        c.globalAlpha=(j===3 ? .42 : .246)*strength;
+        c.stroke();
+      }
+      c.globalAlpha=1;
+      for (let j=0;j<495;j++) {
+        const {p,v,r,a,u}=this.points[j+171];
+        const angle=modulo(p+spin*(.58+u*.86),tau);
+        if ((angle<Math.PI)!==front) continue;
+        const [px,py]=place(angle,(v-.5)*(.021+.089*r**5)*(1+.61*cos(angle*3-t)));
+        const power=strength*(.25+.75*abs(sin(t*2+a*tau))**3);
+        const d=(.004+.028*a**3)*s;
+        stamp(c,j%3 ? this.warm : this.pink,px,py,d,d,power);
+        if (a>.956) stamp(c,this.star,px,py,d*.93,d,power**2);
+      }
+      for (let j=0;j<3;j++) {
+        const a=modulo(t*.824+j*tau/3+k,tau);
+        if ((a<Math.PI)!==front) continue;
+        const [px,py]=place(a);
+        stamp(c,this.rose,px,py,s*.245,s*.134,.53*strength);
+        stamp(c,this.warm,px,py,s*.145,s*.072,.93*strength);
+        stamp(c,this.star,px,py,s*.046,s*.069,strength);
+      }
+    }
+    c.globalCompositeOperation='source-over';
+  }
+
+  sparkles(c,x,y,size,time,opacity) {
+    c.globalCompositeOperation='lighter';
+    for (let j=0; j<452; j++) {
+      const {u,v,r,s,p}=this.points[j+366];
+      const a=modulo(v+time*(.038+.077*r),1);
+      const k=(.33+.64*pow(abs(sin(p+time*(1.8+s))),4)) * (1-a*a)*opacity;
+      const d=size*(.007+r**4*.044);
+      const px=x+size*((u-.5)*(1.35-.4*a)+sin(time*.79+p)*.067);
+      const py=y+size*(.992-.964*a);
+      const visible=abs(px-x)<size*.27 && py<y+size*.51 ? .39 : 1;
+      stamp(c,j%4===0 ? this.pink : this.warm,px,py,d,d,k*visible);
+      if (r>.88) stamp(c,this.star,px,py,.89*d,1.18*d,k*k*visible);
+    }
+    const jewels=[[-.129,.249],[.153,.313],[-.249,.404],[.025,.597],[.325,.675],[-.37,.731],[.19,.888],[-.196,.943],[.392,.924]];
+    for (let i=0; i<jewels.length; i++) {
+      const px=x+size*jewels[i][0], py=y+size*jewels[i][1];
+      const k=pow(.5+.5*cos(time*3.7+3.72*i),6)*opacity;
+      stamp(c,this.warm,px,py,size*.142,size*.142,k);
+      stamp(c,this.star,px,py,size*.064,size*.083,k);
+    }
+    c.globalCompositeOperation='source-over';
+  }
+
+  // 火苗熄灭后，从两枚灯芯出发的光点沿不同的弧线汇入同一颗心。
+  heart(c,x,y,s,t,age,still) {
+    const appear=smooth(.07,2.21,age);
+    if (!appear) return;
+    const f=still ? 0 : modulo(t*.811,1);
+    const beat=1+.041*exp(-((f-.173)**2)/.0023)+.027*exp(-((f-.407)**2)/.004);
+    const scale=min(s*1.018,this.view.w*.878)*beat;
+    const cy=y+s*.49;
+    c.globalCompositeOperation='lighter';
+    stamp(c,this.rose,x,cy,scale*1.422,scale*1.28,.5*appear);
+    for (let i=0;i<1740;i++) {
+      const {u,v,r,a,p}=this.points[i];
+      const progress=smooth(.05+v*.84,1.49+v*.835,age);
+      if (progress<=0) continue;
+      const th=p+.071*t*(i%2 ? 1 : -1);
+      const k=(.889+.076*u+.131*r**4)*(i%9===0 ? .56+a*.65 : 1);
+      const endX=sin(th)**3*.465*k;
+      const endY=-(13*cos(th)-5*cos(2*th)-2*cos(3*th)-cos(4*th)+1.6)*.029*k;
+      const launch=sin(progress*Math.PI);
+      const ax=x+(1-progress)*(i%2 ? -.077 : .078)*s;
+      const ay=cy-(1-progress)*.329*s;
+      const px=ax+scale*(endX*progress+launch*(a-.5)*.62+.016*(r-.5));
+      const py=ay+scale*(endY*progress+launch*(u-.53)*.55+.036*(a-.5));
+      const power=(.42+.58*pow(sin(p+t*2.6+16*u),2))*clamp(progress*4);
+      const d=scale*(.005+.022*u*u+.024*a**9)*(1-.48*launch);
+      stamp(c,i%5 ? this.pink : this.warm,px,py,d*1.46,d*1.46,power);
+      if (u>.52) stamp(c,this.light,px,py,d*.58,d*.58,power);
+      if (a>.917) stamp(c,this.star,px,py,d*.86,d,power**2);
+    }
+    c.globalCompositeOperation='source-over';
+    if (age>1.2) this.writeName(c,x,cy,scale/beat,age,t);
+  }
+
+  writeName(pen,center,mid,width,age,time) {
+    const complete=age>=3.5;
+    const tip=complete && this.signed ? null : inscription(this.inkLayer,age);
+    this.signed=complete;
+    const unit=width*.00284;
+    stamp(pen,this.inkShade,center,mid+width*.04,width*.74,width*.75,.78*smooth(1.2,2,age));
+    pen.save();
+    pen.translate(center,mid);
+    pen.shadowColor='#ff708f';
+    pen.shadowBlur=13*this.view.ratio;
+    stamp(pen,this.inkLayer,0,0,114*unit);
+    const love=smooth(3.35,inscriptionEnd,age);
+    if (love) {
+      pen.textAlign='center';
+      pen.fillStyle='#fff0cd';
+      pen.globalAlpha=love;
+      pen.font=width*.09+'px "Great Vibes", cursive';
+      pen.fillText('I love you',0,width*.218,width*.315);
+    }
+    pen.shadowBlur=0;
+    pen.globalCompositeOperation='lighter';
+    if (tip) {
+      const left=(tip.x-50)*unit, top=(tip.y-50)*unit;
+      stamp(pen,this.gold,left,top,unit*50);
+      stamp(pen,this.star,left,top,unit*21,unit*27,1,time*2);
+    } else if (love) {
+      for (const [left,top,phase] of [[-37,2,2],[41,-35,0],[21,40,4]]) {
+        const glow=love*(.58+.42*sin(phase+time*2.8));
+        stamp(pen,this.warm,left*unit,top*unit,unit*31,unit*31,glow);
+        stamp(pen,this.star,left*unit,top*unit,unit*14,unit*19,glow);
+      }
+    }
+    pen.restore();
+  }
+
+  draw(time, stage) {
+    const view=this.view;
+    const {c}=this;
+    const {w,h,size,x,y,ratio}=view;
+    const {light,age,heading,message,still}=stage;
+    const finale=smooth(.07,1.72,age);
+    const intensity=1-smooth(.0,.48,age);
+    const cake=1-smooth(.285,1.396,age);
+    const up=y+(still ? 0 : sin(time*1.66)*size*.009);
+    this.sky(c,view,time,light,finale);
+    this.fireworks(c,view,time,light,finale,age);
+    this.water(c,x,y+.956*size,size,time,cake);
+    if (cake>0) {
+      c.globalCompositeOperation='lighter';
+      stamp(c,this.rose,x,up+size*.55,size*1.537,size*1.263,.345*cake);
+      this.orbit(c,x,up,size,time,cake,false);
+      c.globalCompositeOperation='source-over';
+      stamp(c,this.layer,x,up+size*.5,size,size,cake);
+      this.candles(c,x,up,size,time,intensity);
+      this.orbit(c,x,up,size,time,cake,true);
+    }
+    this.sparkles(c,x,up,size,time,.63+.37*cake);
+    if (age>=0) this.heart(c,x,up,size,time,age,still);
+    this.petals(c,view,time);
+    const key=heading+' '+message;
+    if (!this.text.has(key)) this.text.set(key,titleLayer(view,heading,message,this.star));
+    const title=this.text.get(key);
+    c.drawImage(title,0,0,w,title.height/ratio);
+    this.trail=this.trail.filter(p=>time-p.t<.73);
+    c.globalCompositeOperation='lighter';
+    for (const p of this.trail) {
+      const k=(time-p.t)/.73;
+      const d=(1-k)*p.size;
+      stamp(c,this.warm,p.x,p.y-k*21,d*2.1,d*2.1,1-k);
+      stamp(c,this.star,p.x,p.y-k*21,d,d*1.21,1-k);
+    }
+    c.globalCompositeOperation='source-over';
+  }
+}
