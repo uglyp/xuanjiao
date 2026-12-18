@@ -1,3 +1,5 @@
+const candleWicks = [{x:-.077,y:.156},{x:.078,y:.156}];
+
 function flameTexture() {
   return surface(120, 200, c => {
     c.beginPath();
@@ -5,10 +7,10 @@ function flameTexture() {
     c.bezierCurveTo(33, 72, 6, 109, 22, 160);
     c.bezierCurveTo(36, 206, 89, 199, 97, 156);
     c.bezierCurveTo(108, 101, 64, 57, 66, 5);
-    const halo = c.createRadialGradient(59,137,7,61,109,104);
+    const halo = c.createRadialGradient(58,147,4,62,117,96);
     halo.addColorStop(0, '#fffeef');
-    halo.addColorStop(.35, '#fff8b4');
-    halo.addColorStop(.66, '#ffb126');
+    halo.addColorStop(.31, '#fff0a2');
+    halo.addColorStop(.62, '#ffad2b');
     halo.addColorStop(1, '#ff5a13');
     c.fillStyle=halo;
     c.fill();
@@ -179,6 +181,21 @@ class BirthdayStage extends Sky {
     this.text.clear();
   }
 
+  cakeTop(time,still) {
+    return this.view.y+(still ? 0 : sin(time*1.66)*this.view.size*.009);
+  }
+
+  hitsCake(px,py,time,still) {
+    const {x,size}=this.view;
+    const height=(py-this.cakeTop(time,still))/size;
+    if (height<.053 || height>.965) return false;
+    if (height<.34) {
+      return candleWicks.some(wick=>abs(px-x-wick.x*size)<=max(22,size*.084));
+    }
+    const halfWidth=min(.44,.29+(height-.34)*.29)*size;
+    return abs(px-x)<=halfWidth;
+  }
+
   // 星光在蛋糕托盘下方旋转。倒影按高度分段漂移，随着湖面波纹明灭。
   water(c,x,base,size,t,glow) {
     const h=size*.169;
@@ -219,24 +236,18 @@ class BirthdayStage extends Sky {
 
   candles(c,x,y,size,t,intensity) {
     if (intensity<=.015) return;
-    for (const [i,offset] of [-.077,.078].entries()) {
-      const a=x+offset*size, b=y+.162*size;
-      const shimmer=sin(t*9.1+4*i)+.61*cos(t*15.35+i);
-      const h=size*(.085+.0032*shimmer)*intensity;
-      const lean=.069*sin(7.72*t+i*3)-.092+1.29*(1-intensity);
-      const u=a+sin(lean)*h*.47;
-      const v=b-h*.47*cos(lean);
+    for (const [index,wick] of candleWicks.entries()) {
+      const shimmer=sin(t*9.1+4*index)+.61*cos(t*15.35+index);
+      const height=size*(.087+.0032*shimmer)*intensity;
+      const lean=.069*sin(7.72*t+index*3)-.052+1.12*(1-intensity);
+      const left=x+wick.x*size+sin(lean)*height*.45;
+      const top=y+wick.y*size-cos(lean)*height*.45;
       c.globalCompositeOperation='lighter';
-      stamp(c,this.rose,u,v,size*.48,size*.56,.32*intensity);
-      stamp(c,this.gold,u,v,size*.329,size*.357,(.76+shimmer*.049)*intensity);
-      stamp(c,this.warm,u,v,size*.167,size*.211,.67*intensity);
-      stamp(c,this.warm,u,v,size*.264,size*.006,.32*intensity);
+      stamp(c,this.rose,left,top,size*.37,size*.41,.22*intensity);
+      stamp(c,this.gold,left,top,size*.255,size*.29,(.55+shimmer*.044)*intensity);
+      stamp(c,this.warm,left,top,height*1.19,height*1.62,.67*intensity);
       c.globalCompositeOperation='source-over';
-      stamp(c,this.fire,u,v,.51*h,h,intensity,lean);
-      c.globalCompositeOperation='lighter';
-      stamp(c,this.gold,u,v,.78*h,1.28*h,intensity);
-      stamp(c,this.light,u,v,.37*h,.85*h,intensity);
-      c.globalCompositeOperation='source-over';
+      stamp(c,this.fire,left,top,.51*height,height,intensity,lean);
     }
   }
 
@@ -323,7 +334,8 @@ class BirthdayStage extends Sky {
     if (!appear) return;
     const f=still ? 0 : modulo(t*.811,1);
     const beat=1+.041*exp(-((f-.173)**2)/.0023)+.027*exp(-((f-.407)**2)/.004);
-    const scale=min(s*1.018,this.view.w*.878)*beat;
+    const width=min(s*1.018,this.view.w*.745);
+    const scale=width*beat;
     const cy=y+s*.49;
     c.globalCompositeOperation='lighter';
     stamp(c,this.rose,x,cy,scale*1.422,scale*1.28,.5*appear);
@@ -336,10 +348,11 @@ class BirthdayStage extends Sky {
       const endX=sin(th)**3*.465*k;
       const endY=-(13*cos(th)-5*cos(2*th)-2*cos(3*th)-cos(4*th)+1.6)*.029*k;
       const launch=sin(progress*Math.PI);
-      const ax=x+(1-progress)*(i%2 ? -.077 : .078)*s;
-      const ay=cy-(1-progress)*.329*s;
-      const px=ax+scale*(endX*progress+launch*(a-.5)*.62+.016*(r-.5));
-      const py=ay+scale*(endY*progress+launch*(u-.53)*.55+.036*(a-.5));
+      const wick=candleWicks[i%2];
+      const ax=x+(1-progress)*wick.x*s;
+      const ay=cy+(1-progress)*(wick.y-.49)*s;
+      const px=ax+scale*((endX+.016*(r-.5))*progress+launch*(a-.5)*.62);
+      const py=ay+scale*((endY+.036*(a-.5))*progress+launch*(u-.53)*.55);
       const power=(.42+.58*pow(sin(p+t*2.6+16*u),2))*clamp(progress*4);
       const d=scale*(.005+.022*u*u+.024*a**9)*(1-.48*launch);
       stamp(c,i%5 ? this.pink : this.warm,px,py,d*1.46,d*1.46,power);
@@ -347,7 +360,7 @@ class BirthdayStage extends Sky {
       if (a>.917) stamp(c,this.star,px,py,d*.86,d,power**2);
     }
     c.globalCompositeOperation='source-over';
-    if (age>1.2) this.writeName(c,x,cy,scale/beat,age,t);
+    if (age>1.2) this.writeName(c,x,cy,width,age,t);
   }
 
   writeName(pen,center,mid,width,age,time) {
@@ -393,7 +406,7 @@ class BirthdayStage extends Sky {
     const finale=smooth(.07,1.72,age);
     const intensity=1-smooth(.0,.48,age);
     const cake=1-smooth(.285,1.396,age);
-    const up=y+(still ? 0 : sin(time*1.66)*size*.009);
+    const up=this.cakeTop(time,still);
     this.sky(c,view,time,light,finale);
     this.fireworks(c,view,time,light,finale,age);
     this.water(c,x,y+.956*size,size,time,cake);
@@ -410,6 +423,7 @@ class BirthdayStage extends Sky {
     if (age>=0) this.heart(c,x,up,size,time,age,still);
     this.petals(c,view,time);
     this.friends.draw(c,time,stage,this);
+    this.tapFireworks(c,view,time);
     const key=heading+' '+message;
     if (!this.text.has(key)) this.text.set(key,titleLayer(view,heading,message,this.star));
     const title=this.text.get(key);

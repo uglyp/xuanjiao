@@ -3,6 +3,7 @@ const canvas = byId('scene');
 const lake = byId('lake');
 const cake = byId('gateau');
 const companions = document.querySelector('.companions');
+const friendButtons = [...companions.children];
 const stage = new BirthdayStage(canvas, cake, lake);
 const melody = byId('melody');
 const sound = byId('sound');
@@ -29,7 +30,7 @@ const finale = {
 };
 const state = {
   scene: intro, time: 0, start: 0, paused: reduced.matches, loaded: false, choice: null,
-  frame: null, last: null, snap: false, burstCount: 0
+  frame: null, last: null, snap: false, lightAtBlow: 0, burstCount: 0
 };
 
 function control(button, label, icon) {
@@ -72,16 +73,21 @@ function firstTouch() {
 function frameState() {
   const elapsed = state.time - state.start;
   const frozen = state.snap;
+  const age = state.scene === finale ? (frozen ? inscriptionEnd : elapsed) : -1;
   return {
     heading: state.scene.heading, message: state.scene.message,
-    age: state.scene === finale ? (frozen ? inscriptionEnd : elapsed) : -1,
-    light: state.scene === wish ? (frozen ? 1 : smooth(0,1,elapsed)) : 0,
+    age,
+    light: state.scene === wish ? (frozen ? 1 : smooth(0,1,elapsed)) : state.lightAtBlow*(1-smooth(0,.72,age)),
     still: state.paused
   };
 }
 
 function paint() {
-  if (state.loaded) stage.draw(state.time,frameState());
+  if (!state.loaded) return;
+  stage.draw(state.time,frameState());
+  for (const {index,originX,originY} of stage.friends.poses) {
+    friendButtons[index].style.transform = `translate(${originX}px, ${originY}px) translate(-50%, -50%)`;
+  }
 }
 
 function schedule() {
@@ -111,11 +117,10 @@ function resize() {
   const view = stage.view;
   if (view?.w===width && view.h===height && view.ratio===density && stage.backgroundSource===lake.currentSrc) return;
   stage.resize(width,height,density);
-  stage.friends.places.forEach(({x,y,size},i)=>{
-    const button = companions.children[i];
-    button.style.left = x+'px';
-    button.style.top = y+'px';
-    button.style.width = button.style.height = size+'px';
+  stage.friends.places.forEach(({size},index)=>{
+    const button = friendButtons[index];
+    button.style.width = size*1.16+'px';
+    button.style.height = size*1.24+'px';
   });
   companions.hidden = false;
   paint();
@@ -127,6 +132,7 @@ function refreshMotion() {
 }
 
 function change(scene) {
+  state.lightAtBlow = scene === finale ? frameState().light : 0;
   state.start = state.time;
   state.scene = scene;
   state.snap = state.paused;
@@ -170,7 +176,7 @@ async function makePhoto() {
   try {
     const frame = frameState();
     const early = frame.age>=0 && frame.age<inscriptionEnd;
-    if (early) stage.draw(state.time,{...frame,age:inscriptionEnd});
+    if (early) stage.draw(state.time,{...frame,age:inscriptionEnd,light:0});
     const snapshot = new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if (early) paint();
     const blob = await snapshot;
@@ -207,21 +213,28 @@ async function toggleScreen() {
   }
 }
 
+function scenePoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX-rect.left)*stage.view.w/rect.width,
+    y: (event.clientY-rect.top)*stage.view.h/rect.height
+  };
+}
+
 function handleTap(event) {
   if (!state.loaded) return;
-  const {w: width,h: height,size,y: top} = stage.view;
-  const px = event.offsetX, py = event.offsetY;
-  if (state.scene !== finale && abs(px-width/2)<size*.43 && py>top && py<top+size*.97) {
+  const {x: tapX,y: tapY} = scenePoint(event);
+  if (state.scene !== finale && stage.hitsCake(tapX,tapY,state.time,state.paused)) {
     advance();
     return;
   }
   firstTouch();
   if (state.paused) stage.bursts.length = 0;
-  stage.burst(px/width,py/height,state.time-(state.paused ? .81 : 0),.225,state.burstCount++%3);
+  stage.burst(tapX/stage.view.w,tapY/stage.view.h,state.time-(state.paused ? .81 : 0),.225,state.burstCount++%3);
   paint();
 }
 
-[...companions.children].forEach((button,index)=>{
+friendButtons.forEach((button,index)=>{
   button.addEventListener('click',()=>{
     firstTouch();
     stage.friends.celebrate(index,state.time,state.paused);
@@ -231,11 +244,10 @@ function handleTap(event) {
 canvas.addEventListener('click', handleTap);
 canvas.addEventListener('pointermove', event => {
   if (!state.loaded) return;
-  const {x: center,size,y: top} = stage.view;
-  const inside = abs(event.offsetX-center)<size*.43 && event.offsetY>top && event.offsetY<top+size*.97;
-  canvas.style.cursor = state.scene!==finale && inside ? 'pointer' : 'crosshair';
+  const {x: pointerX,y: pointerY} = scenePoint(event);
+  canvas.style.cursor = state.scene!==finale && stage.hitsCake(pointerX,pointerY,state.time,state.paused) ? 'pointer' : 'crosshair';
   if (state.paused || stage.trail.length>50) return;
-  stage.trail.push({x:event.offsetX,y:event.offsetY,t:state.time,size:Math.random()*13+6});
+  stage.trail.push({x:pointerX,y:pointerY,t:state.time,size:Math.random()*13+6});
 });
 action.addEventListener('click',advance);
 read.addEventListener('click',()=>{

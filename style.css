@@ -141,12 +141,14 @@ button svg, .primary svg {
 }
 .companions button {
   position: absolute;
-  translate: -50% -50%;
+  inset: 0 auto auto 0;
   border: none;
-  border-radius: 30%;
+  border-radius: 24%;
   min-width: 44px;
   min-height: 44px;
   background: transparent;
+  touch-action: manipulation;
+  transition: none;
 }
 .side {
   font-size: var(--text-md);

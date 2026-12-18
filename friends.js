@@ -182,19 +182,21 @@ class BirthdayFriends {
       {x:center+distance,y:base-size*(.074-.055*narrow)-sides*.5,size:sides}
     ];
   }
-  shower(pen,sky,index,size,elapsed) {
-    if (elapsed<0 || elapsed>=1.8) return;
-    const progress=elapsed/1.8;
+  shower(pen,sky,{index,originX,originY,since},size) {
+    if (since<0 || since>=1.8) return;
+    const progress=since/1.8;
     const opacity=1-smooth(.39,1,progress);
     const radius=size*(1-(1-progress)**4);
+    const margin=radius*1.1+size*.19+4;
+    const centerX=max(margin,min(originX,sky.view.w-margin));
     for (let ray=0;ray<13;ray++) {
       const angle=(ray/12-.5)*3.46;
       const range=radius*(.87+.23*cos(ray*3));
-      const left=sin(angle)*range;
-      const top=-size*.19-cos(angle)*range+size*progress**2*.77;
+      const sparkX=centerX+sin(angle)*range;
+      const sparkY=originY-size*.19-cos(angle)*range+size*progress**2*.77;
       const diameter=size*(.09+.095*sin(ray*7)**2)*opacity;
-      stamp(pen,sky.gold,left,top,diameter*2,diameter*2,.7*opacity);
-      stamp(pen,ray%2 ? sky.star : this.charms[index],left,top,diameter,diameter,opacity,angle*.4);
+      stamp(pen,sky.gold,sparkX,sparkY,diameter*2,diameter*2,.7*opacity);
+      stamp(pen,ray%2 ? sky.star : this.charms[index],sparkX,sparkY,diameter,diameter,opacity,angle*.4);
     }
   }
 
@@ -259,20 +261,17 @@ class BirthdayFriends {
 
   draw(pen,time,stage,sky) {
     const pass=relay(time);
-    const poses=this.places.map((place,index)=>friendPose(place,index,time,stage,pass,time-this.taps[index]));
+    this.poses=this.places.map((place,index)=>friendPose(place,index,time,stage,pass,time-this.taps[index]));
     this.starlight(pen,sky,time);
-    for (const pose of poses) {
+    for (const pose of this.poses) {
       const {index,originX,originY}=pose;
       const {size}=this.places[index];
       stamp(pen,sky.inkShade,originX,originY,size*1.38,size*1.43,.59);
       paintFriend(pen,this.art,pose,time);
     }
-    this.passStar(pen,sky,poses,pass,time);
-    for (const {index,originX,originY,since} of poses) {
-      pen.save();
-      pen.translate(originX,originY);
-      this.shower(pen,sky,index,this.places[index].size,since);
-      pen.restore();
+    this.passStar(pen,sky,this.poses,pass,time);
+    for (const pose of this.poses) {
+      this.shower(pen,sky,pose,this.places[pose.index].size);
     }
   }
 }

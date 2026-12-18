@@ -282,9 +282,15 @@ class Sky {
           min(h*.214,w*.26)*(.6+.59*point.r),phase,j%3,portrait ? .55 : .83,small);
       }
     }
+    c.globalCompositeOperation='source-over';
+  }
+
+  tapFireworks(c,view,time) {
+    const {w:width,h:height,small} = view;
+    c.globalCompositeOperation = 'lighter';
     this.bursts = this.bursts.filter(e=>time-e.start<2.86);
     for (const e of this.bursts) {
-      this.firework(c,e.x*w,e.y*h,e.size*min(w,h),time-e.start,e.color,1,small);
+      this.firework(c,e.x*width,e.y*height,e.size*min(width,height),time-e.start,e.color,1,small);
     }
     c.globalCompositeOperation='source-over';
   }
