@@ -1,16 +1,16 @@
-"""为星愿夜制作玫瑰、翻糖流苏、鎏金蜡烛和蛋糕托盘。用项目已有的 Blender 摄影棚和挤出工具。"""
+"""分别渲染生日蛋糕和数字蜡烛，供网页按年龄组合。"""
 import math
 import os
 from pathlib import Path
 import sys
 from math import radians, sin, cos, pi, tau
-from shapely import Polygon, Point
-from shapely.affinity import scale
+from shapely import LineString, Polygon, Point
+from shapely.affinity import rotate, scale
 import bpy
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'tools/art'))
-os.environ.setdefault('OUTPUT', str(ROOT / '.work/midnight'))
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT.parent / 'tools/art'))
+os.environ.setdefault('OUTPUT', str(PROJECT / 'dist/midnight'))
 from studio import (area, ball, color, cord, group, heart, lamp, lathe, material,
                     render, ring, rng, scene, star, studio, surface, directory)
 from cake import cookie, copy_tree, dollop
@@ -161,16 +161,34 @@ def roses(x,y,z,size,spin):
         ball(b,(-.083,-.133,0),.065*size,sugar,n=16)
 
 def candles():
-    one = Polygon([(-.39,1.032),(-.016,1.346),(.161,1.346),(.161,.18),(.388,.17),(.388,0),
-                   (-.334,0),(-.334,.17),(-.087,.18),(-.087,1.005),(-.293,.867)]).buffer(.045)
+    """将 0 到 9 排成一行，每格的灯芯和插签高度相同。"""
+    studio(11,1.76,1.58,10,light=None)
+    area('主光',(-2,-5,4),(0,0,.7),'ffeacb',640,12,4)
+    area('轮廓光',(0,2,4),(0,0,.7),'ffb063',940,13,3)
+    area('反光',(1,-3,-1),(0,0,.7),'ff96ba',355,12,3)
+    def arc(x,z,w,h,start,end):
+        angles = (radians(start+(end-start)*i/72) for i in range(73))
+        return [(x+w*cos(a),z+h*sin(a)) for a in angles]
+    def stroke(points,radius=.144):
+        return LineString(points).buffer(radius,quad_segs=24).buffer(.03).buffer(-.03)
     def oval(z,w,h):
         return scale(Point(0,z).buffer(1,quad_segs=36),w,h)
+    zero = oval(.67,.47,.72) - oval(.67,.175,.44)
+    one = Polygon([(-.39,1.032),(-.016,1.346),(.161,1.346),(.161,.18),(.388,.17),(.388,0),
+                   (-.334,0),(-.334,.17),(-.087,.18),(-.087,1.005),(-.293,.867)]).buffer(.045)
+    two = stroke(arc(0,.966,.31,.28,161,-44)+[(-.31,.094),(.31,.094)])
+    three = stroke(arc(-.04,.98,.308,.266,144,-90)+arc(-.04,.404,.345,.31,90,-145))
+    four = stroke([(.15,.071),(.15,1.269),(-.368,.395),(.358,.395)],.121)
+    five = stroke([(.26,1.246),(-.255,1.246),(-.298,.649)]+arc(-.014,.418,.327,.324,139,-145))
+    six = stroke(arc(.055,.56,.372,.686,61,181)+arc(0,.426,.319,.332,180,540))
+    seven = stroke([(-.318,1.246),(.318,1.246),(-.13,.094)])
     eight = oval(.372,.49,.426).union(oval(.983,.438,.409)).buffer(.061).buffer(-.061)
     eight = eight - oval(.956,.159,.178) - oval(.372,.184,.191)
-    for i,shape in enumerate((one,eight)):
-        x = [-.52,.458][i]
-        obj = group('十八岁',(x,.035,2.985))
-        lathe('插签',[(.036,-.356),(.033,.04)],gold,obj)
+    nine = rotate(six,180,origin=(0,.67))
+    for i,shape in enumerate((zero,one,two,three,four,five,six,seven,eight,nine)):
+        obj = group('数字蜡烛'+str(i),((i-4.5)*1.1,0,0))
+        dx = {4:.15,7:-.13}.get(i,0)
+        lathe('插签',[(.036,-.135),(.033,.04)],gold,obj,loc=(dx,0,0))
         cookie(obj,(0,0,0),shape,.233,gold,.013)
         cookie(obj,(0,-.078,0),shape.buffer(-.023),.111,wax,.01)
         front = shape.buffer(-.055).buffer(.022).buffer(-.022)
@@ -179,12 +197,11 @@ def candles():
             sx,sz = rng.uniform(-.47,.47),rng.uniform(.01,1.36)
             if front.contains(Point(sx,sz)):
                 ball(obj,(sx,-.151,sz),rng.uniform(.004,.018),rng.choice([pale,sugar,spark]),n=10)
-        dx = .044 if not i else 0
-        cord(obj,[(dx,0,1.359),(dx,0,1.445),(dx+.013,0,1.508)],.019,wick)
-        ball(obj,(dx+.013,0,1.504),.018,spark,n=14)
-        lamp((dx,-.075,1.566),23,'ff9f28',.27,obj)
+        cord(obj,[(.08 if i==4 else 0,0,1.24),(0,0,1.445),(.013,0,1.508)],.019,wick)
+        ball(obj,(.013,0,1.504),.018,spark,n=14)
+        lamp((0,-.075,1.566),23,'ff9f28',.27,obj)
 
-if __name__ == '__main__':
+def cake():
     studio(6,6,5.38,10,light=None)
     sky = scene.world.node_tree.nodes.get('Background').inputs
     sky['Color'].default_value=color('e2beff')
@@ -214,8 +231,16 @@ if __name__ == '__main__':
         for dx,z,s,angle in [(1.192,3.61,.405,28),(1.632,3.366,.322,-17),(1.868,2.178,.342,14)]:
             cord(None,[(side*(dx-.14),.106,z-.625),(side*dx,.08,z)],.011,gold)
             star(None,(side*dx,.062,z),s,pale,(6,side*angle,0),.27)
-    candles()
-    render('gateau')
+    lamp((0,-.04,4.55),46,'ff9f28',.56)
+
+if __name__ == '__main__':
     from PIL import Image
-    final=Image.open(directory/'gateau.png')
-    final.save(ROOT/'starry-18/assets/gateau.webp',quality=96,method=6)
+    if '--digits' in sys.argv:
+        candles()
+        name = 'digits'
+    else:
+        cake()
+        name = 'gateau'
+    render(name)
+    final = Image.open(directory/(name+'.png'))
+    final.save(PROJECT/'assets'/(name+'.webp'),quality=96,method=6)

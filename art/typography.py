@@ -19,4 +19,4 @@ def subset_font(file, name, text):
 if __name__=='__main__':
     sample = ''.join(path.read_text(encoding='utf-8') for pattern in ('*.html','*.js','art/film.cjs') for path in PROJECT.glob(pattern))
     subset_font(sys.argv[1],'script.woff2','ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz18 ')
-    subset_font(sys.argv[2],'letter.woff2',sample+'，。！？「」“”……、：亲爱的生日快乐十八岁的女孩抱抱你我的宝贝许愿爱心形星空妈妈喜欢姐姐小可爱老婆')
+    subset_font(sys.argv[2],'letter.woff2',sample+'，。！？「」“”……、：亲爱的生日快乐爸爸妈妈哥哥姐姐弟弟妹妹爷爷奶奶朋友')

@@ -1,7 +1,7 @@
 /* Hallmark · shape: app screen · genre: atmospheric · theme: custom · v2.0.0
- * idea: "将十八岁烛光汇成她的心愿" · vibe: "温柔 生日 湖畔 烟花"
+ * idea: "将生日烛光汇成心愿" · vibe: "温柔 生日 湖畔 烟花"
  * paper: oklch(17% .046 302) · accent: oklch(84% .099 9) · display: Great Vibes · body: WenKai
- * nav: 星愿之夜与播放控制 · signature: 烛光化作星尘，在心里写下轩 · states: 许愿 吹蜡烛 读信 留影
+ * nav: 星愿之夜与播放控制 · signature: 烛光化作星尘，在心里写下名字 · states: 许愿 吹蜡烛 读信 留影
  * hero: 湖面上的生日蛋糕 · imagery: 原创渲染 · axes: dark/script/warm · posture: Full palette */
 /* Hallmark · pre-emit critique: P5 H5 E4 S5 R4 V5 · weakest: R，去掉常驻面板，祝福独立成行 */
 @import url("./tokens.css");
@@ -54,7 +54,7 @@ body:not(.painted) #scene { visibility: hidden; }
   pointer-events: none;
 }
 .greeting h1 { font-size: min(13vw, 11dvh); font-weight: 400; }
-.greeting p { font-size: var(--text-lg); }
+.greeting p { font-size: var(--text-lg); overflow-wrap: anywhere; }
 .painted .greeting {
   clip-path: inset(50%);
   width: 1px;
@@ -156,6 +156,10 @@ button svg, .primary svg {
   gap: var(--space-xs);
   color: var(--color-peach);
 }
+#read { max-width: max(44px, 50% - 122px); }
+#read svg { flex: none; }
+#letter-label { display: flex; min-width: 0; }
+#letter-label bdi { overflow: hidden; text-overflow: ellipsis; }
 .primary {
   background: linear-gradient(166deg, var(--color-peach), var(--color-accent));
   color: var(--color-accent-ink);
@@ -222,7 +226,7 @@ dialog::backdrop {
 }
 #note[open] { display: flex; flex-direction: column; }
 #note .friends { width: min(196px, 22dvh); flex: none; margin: var(--space-md) auto var(--space-xs); }
-.seal { width: 44px; transform: rotate(-12deg); }
+.seal { width: 44px; margin-left: auto; transform: rotate(-12deg); }
 @media (prefers-reduced-motion: no-preference) {
   #portrait[open] { animation: reveal var(--dur-long) var(--ease-out); }
   @keyframes reveal {
@@ -253,7 +257,7 @@ article h2 {
   margin-bottom: var(--space-md);
 }
 article p { font-size: 17px; line-height: 1.7; }
-article p + p { margin-top: var(--space-sm); }
+article p + p, #prose { margin-top: var(--space-sm); }
 #my-wish {
   display: flex;
   align-items: center;
@@ -261,6 +265,7 @@ article p + p { margin-top: var(--space-sm); }
   gap: var(--space-sm);
   color: var(--color-seal);
   font-size: 1.28rem;
+  white-space: nowrap;
   letter-spacing: .15em;
   margin-block: var(--space-md);
 }
@@ -271,14 +276,6 @@ article p + p { margin-top: var(--space-sm); }
   background: linear-gradient(90deg, transparent, var(--color-rule));
 }
 #my-wish::after { transform: rotate(180deg); }
-.sign {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-sm);
-  color: var(--color-seal);
-  margin-top: var(--space-md);
-}
 #portrait { text-align: center; }
 #portrait img { max-height: 69dvh; margin: 0 auto var(--space-lg); border-radius: 12px; }
 #portrait .hint { margin-top: var(--space-sm); }
@@ -303,7 +300,7 @@ article p + p { margin-top: var(--space-sm); }
   .primary { min-width: 0; padding-inline: var(--space-lg); height: 48px; font-size: 18px; }
   article { padding-inline: 28px; }
   #note .friends { width: min(46vw, 170px, 22dvh); }
-  #my-wish { font-size: var(--text-lg); letter-spacing: .1em; }
+  #my-wish { font-size: min(5.1vw, var(--text-lg)); letter-spacing: .1em; }
   .seal { width: 40px; }
   article h2 { font-size: 23px; }
   article p { font-size: var(--text-md); }

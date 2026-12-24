@@ -1,4 +1,13 @@
-const candleWicks = [{x:-.077,y:.156},{x:.078,y:.156}];
+// 数字图从 0 到 9 横向等分。蜡烛底部对齐蛋糕，火苗、点击和星光共用灯芯坐标。
+const candleDigits = String(dedication.age);
+const candleWidth = min(.17,.354/candleDigits.length);
+const candleHeight = min(.293,candleWidth*1.93);
+const candleTop = .431-candleHeight;
+const candleWicks = Array.from(candleDigits,(digit,index)=>({
+  digit: Number(digit),
+  x: (index-(candleDigits.length-1)/2)*candleWidth*.96,
+  y: candleTop+candleHeight*.056
+}));
 
 function flameTexture() {
   return surface(120, 200, c => {
@@ -98,7 +107,7 @@ function titleLayer(view, heading, message, star) {
 }
 
 const inscriptionEnd = 4;
-const strokes = [
+const xuanStrokes = [
   ['M7 26Q28 25 47 21', 'M6 23Q17 25 42 18Q48 18 49 23Q46 24 16 29Q8 31 6 23Z'],
   ['M28 5Q24 23 12 51L43 47', 'M24 4Q28 2 33 7Q26 24 16 48L40 43Q45 42 46 48L14 55Q6 55 10 48Q28 9 24 4Z'],
   ['M30 35Q32 62 29 94', 'M26 34Q29 32 35 36L33 86Q33 103 25 91Q29 44 26 34Z'],
@@ -112,50 +121,79 @@ const strokes = [
   return {path,length:path.getTotalLength(),line:new Path2D(route),ink:new Path2D(outline)};
 });
 
-function inscription(layer,age) {
+// 自定义名字沿星光从左到右显现，多字姓名按实测宽度等比缩小。
+function revealName(pen,age) {
+  const progress=smooth(1.25,3.475,age);
+  if (!progress) return;
+  const family='px "WenKai", "Kaiti SC", KaiTi, serif';
+  pen.font='100'+family;
+  const width=pen.measureText(dedication.name).width;
+  const scale=min(1,194/max(1,width));
+  pen.font=(100*scale)+family;
+  pen.textAlign='center';
+  const metrics=pen.measureText(dedication.name);
+  const baseline=50+(metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
+  const edge=50+(progress-.5)*(metrics.width+12);
+  if (progress<1) {
+    pen.beginPath();
+    pen.rect(-64,-7,edge+64,114);
+    pen.clip();
+  }
+  pen.fillText(dedication.name,50,baseline);
+  if (progress<1) return {x:edge,y:50-12*sin(progress*tau)};
+}
+
+function traceXuan(pen,age) {
   let tip;
+  pen.lineWidth=20;
+  xuanStrokes.forEach((stroke,index)=>{
+    const start=1.25+index*.32;
+    const progress=smooth(start,start+.305,age);
+    if (!progress) return;
+    if (progress===1) {
+      pen.fill(stroke.ink);
+      return;
+    }
+    const distance=progress*stroke.length;
+    tip=stroke.path.getPointAtLength(distance);
+    pen.save();
+    pen.clip(stroke.ink);
+    pen.setLineDash([distance,stroke.length+1]);
+    pen.stroke(stroke.line);
+    pen.restore();
+  });
+  return tip;
+}
+
+function inscription(layer,age) {
   const pen=layer.getContext('2d');
   pen.clearRect(0,0,layer.width,layer.height);
   pen.save();
-    pen.scale(4,4);
-    pen.translate(7,7);
-    const gold=pen.createLinearGradient(0,0,22,100);
-    gold.addColorStop(0,'#ffd186');
-    gold.addColorStop(.39,'#fffde8');
-    gold.addColorStop(.74,'#ffe4bd');
-    gold.addColorStop(1,'#ff91ae');
-    pen.lineWidth=20;
-    pen.fillStyle=pen.strokeStyle=gold;
-    strokes.forEach((stroke,index)=>{
-      const start=1.25+index*.32;
-      const progress=smooth(start,start+.305,age);
-      if (!progress) return;
-      if (progress===1) {
-        pen.fill(stroke.ink);
-        return;
-      }
-      const distance=progress*stroke.length;
-      tip=stroke.path.getPointAtLength(distance);
-      pen.save();
-      pen.clip(stroke.ink);
-      pen.setLineDash([distance,stroke.length+1]);
-      pen.stroke(stroke.line);
-      pen.restore();
-    });
+  // 原笔画以 (50, 50) 为中心，左右留出多字姓名的空间。
+  pen.scale(4,4);
+  pen.translate(64,7);
+  const gold=pen.createLinearGradient(0,0,22,100);
+  gold.addColorStop(0,'#ffd186');
+  gold.addColorStop(.39,'#fffde8');
+  gold.addColorStop(.74,'#ffe4bd');
+  gold.addColorStop(1,'#ff91ae');
+  pen.fillStyle=pen.strokeStyle=gold;
+  const tip=dedication.name==='轩' ? traceXuan(pen,age) : revealName(pen,age);
   pen.restore();
   return tip;
 }
 
 class BirthdayStage extends Sky {
-  constructor(canvas,image,background) {
+  constructor(canvas,image,background,digits) {
     super();
     this.canvas=canvas;
     this.c=canvas.getContext('2d',{alpha:false});
     this.cake=image;
+    this.digits=digits;
     this.friends=new BirthdayFriends();
     this.image=background;
     this.fire=flameTexture();
-    this.inkLayer=surface(456);
+    this.inkLayer=surface(912,456);
     this.signed=false;
     this.inkShade=bloom('#3a0b37');
     this.text=new Map();
@@ -177,6 +215,11 @@ class BirthdayStage extends Sky {
     this.layer=surface(size,size,c=>{
       c.imageSmoothingQuality='medium';
       if (this.cake.naturalWidth) c.drawImage(this.cake,0,0,size,size);
+      const cell=this.digits.naturalWidth/10;
+      for (const {digit,x} of candleWicks) {
+        c.drawImage(this.digits,digit*cell,0,cell,this.digits.naturalHeight,
+          (.5+x-candleWidth/2)*size,candleTop*size,candleWidth*size,candleHeight*size);
+      }
     });
     this.text.clear();
   }
@@ -328,7 +371,7 @@ class BirthdayStage extends Sky {
     c.globalCompositeOperation='source-over';
   }
 
-  // 火苗熄灭后，从两枚灯芯出发的光点沿不同的弧线汇入同一颗心。
+  // 火苗熄灭后，从各枚灯芯出发的光点沿不同的弧线汇入同一颗心。
   heart(c,x,y,s,t,age,still) {
     const appear=smooth(.07,2.21,age);
     if (!appear) return;
@@ -348,7 +391,7 @@ class BirthdayStage extends Sky {
       const endX=sin(th)**3*.465*k;
       const endY=-(13*cos(th)-5*cos(2*th)-2*cos(3*th)-cos(4*th)+1.6)*.029*k;
       const launch=sin(progress*Math.PI);
-      const wick=candleWicks[i%2];
+      const wick=candleWicks[i%candleWicks.length];
       const ax=x+(1-progress)*wick.x*s;
       const ay=cy+(1-progress)*(wick.y-.49)*s;
       const px=ax+scale*((endX+.016*(r-.5))*progress+launch*(a-.5)*.62);
@@ -373,14 +416,14 @@ class BirthdayStage extends Sky {
     pen.translate(center,mid);
     pen.shadowColor='#ff708f';
     pen.shadowBlur=13*this.view.ratio;
-    stamp(pen,this.inkLayer,0,0,114*unit);
-    const love=smooth(3.35,inscriptionEnd,age);
-    if (love) {
+    stamp(pen,this.inkLayer,0,0,228*unit,114*unit);
+    const blessing=smooth(3.35,inscriptionEnd,age);
+    if (blessing) {
       pen.textAlign='center';
       pen.fillStyle='#fff0cd';
-      pen.globalAlpha=love;
+      pen.globalAlpha=blessing;
       pen.font=width*.09+'px "Great Vibes", cursive';
-      pen.fillText('I love you',0,width*.218,width*.315);
+      pen.fillText('Best Wishes',0,width*.218,width*.36);
     }
     pen.shadowBlur=0;
     pen.globalCompositeOperation='lighter';
@@ -388,9 +431,9 @@ class BirthdayStage extends Sky {
       const left=(tip.x-50)*unit, top=(tip.y-50)*unit;
       stamp(pen,this.gold,left,top,unit*50);
       stamp(pen,this.star,left,top,unit*21,unit*27,1,time*2);
-    } else if (love) {
+    } else if (blessing) {
       for (const [left,top,phase] of [[-37,2,2],[41,-35,0],[21,40,4]]) {
-        const glow=love*(.58+.42*sin(phase+time*2.8));
+        const glow=blessing*(.58+.42*sin(phase+time*2.8));
         stamp(pen,this.warm,left*unit,top*unit,unit*31,unit*31,glow);
         stamp(pen,this.star,left*unit,top*unit,unit*14,unit*19,glow);
       }

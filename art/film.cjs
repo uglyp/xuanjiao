@@ -29,14 +29,16 @@ function encoder() {
     '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-g','60',
     '-af','afade=t=in:d=0.12,afade=t=out:st=18.4:d=2.6',
     '-c:a','aac','-b:a','192k','-movflags','+faststart',
-    '-metadata','title=星愿之夜，十八岁生日快乐',
-    join(output,'十八岁星愿夜.mp4')
+    '-metadata','title=生日快乐 · 星愿之夜',
+    join(output,'星愿之夜.mp4')
   ], { stdio: ['pipe','ignore','inherit'] });
 }
 
 async function prepare(page) {
   await page.setViewport({width:432,height:768,deviceScaleFactor:1});
-  await page.goto(pathToFileURL(build(true)).href,{waitUntil:'load'});
+  const url = pathToFileURL(build(true));
+  url.search = process.argv.find(arg=>arg.startsWith('?')) || '';
+  await page.goto(url.href,{waitUntil:'load'});
   await page.waitForFunction('state.loaded');
   await page.evaluate(()=>{
     cancelAnimationFrame(state.frame);
@@ -62,14 +64,14 @@ async function prepare(page) {
       const scene = time<5.9 ? intro : (time<11.1 ? wish : finale);
       stage.draw(clock,{...scene,light:wishing,age,still:false});
       if (time < 5.82) {
-        caption(['想把今晚的星星都送给你','连同我偷偷许下的心愿'],1-smooth(5.05,5.82,time));
+        caption(['生日蛋糕准备好了','许个愿吧'],1-smooth(5.05,5.82,time));
       } else if (time<10.93) {
         caption(['数到三，一起吹灭蜡烛吧',time<8.49?'三':time<9.24?'二':time<9.99?'一':'呼……'],
           smooth(5.82,6.61,time)*(1-smooth(10.4,10.93,time)));
       } else if (time<16.1) {
-        caption(['你名字里的「轩」刚好七笔','一笔一个字，是我的愿望'],smooth(11.32,12.3,time)*(1-smooth(15.39,16.1,time)));
+        caption(['愿你今天许下的愿望','都能一一实现'],smooth(11.32,12.3,time)*(1-smooth(15.39,16.1,time)));
       } else {
-        caption([dedication.wish,'以后的每一次生日，都陪你吹蜡烛'],smooth(16.1,16.93,time));
+        caption([intro.message,'祝你新的一岁，天天开心！'],smooth(16.1,16.93,time));
       }
       return canvas.toDataURL('image/'+format,.957).split(',')[1];
     };

@@ -1,13 +1,12 @@
+const birthdayParams = new URLSearchParams(window.location.search);
+const requestedAge = birthdayParams.get('age')?.trim();
 const dedication = {
-  monogram: '轩',
-  name: '宝贝',
-  sign: '最喜欢你的我',
-  wish: '我想和你慢慢走',
+  name: birthdayParams.get('name')?.trim() || '轩',
+  age: /^\d{1,3}$/.test(requestedAge) && Number(requestedAge) > 0 ? Number(requestedAge) : 18,
+  wish: '愿你平安健康，事事顺心',
   letter: [
-    '以后散步快到家的时候，要是我又说「再绕一圈吧」，你就知道，其实是我还舍不得松开你的手。',
-    '我还想和你过好多好多平常的日子。一起等一锅水烧开，在超市挑半天冰淇淋，最后两种口味都买，换着吃。',
-    '十八岁这天，好多人会祝你长大。我想再多祝你一句，愿你随时都可以做回小朋友。委屈了就来找我，话说不清楚也没关系，先抱一会儿。',
-    '等明年今天，我还想坐在你身边，看你闭上眼睛，偷偷许下同一个愿望。',
-    '我爱你。今天这句，要比昨天更大声一点。'
+    '新的一岁，希望你有更多时间做喜欢的事，去想去的地方，和家人朋友常常见面。',
+    '祝你每天都能睡个好觉，吃顿好饭，遇到几件让你开心的小事。',
+    '也祝你今天许下的愿望，都能一一实现。'
   ]
 };

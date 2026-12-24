@@ -2,31 +2,36 @@ const byId = id => document.getElementById(id);
 const canvas = byId('scene');
 const lake = byId('lake');
 const cake = byId('gateau');
+const digits = byId('digits');
 const companions = document.querySelector('.companions');
 const friendButtons = [...companions.children];
-const stage = new BirthdayStage(canvas, cake, lake);
+const stage = new BirthdayStage(canvas, cake, lake, digits);
 const melody = byId('melody');
 const sound = byId('sound');
 const motion = byId('motion');
 const screenButton = byId('screen');
 const action = byId('action');
 const read = byId('read');
+const letterLabel = byId('letter-label');
+const relightLabel = byId('relight-label');
 const photo = byId('photo');
 const note = byId('note');
 const portrait = byId('portrait');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const recipient = `${dedication.age}岁的${dedication.name}`;
+const portraitTitle = `${dedication.name}的${dedication.age}岁星愿夜`;
 const intro = {
   heading: 'Happy Birthday',
-  message: dedication.monogram + '，十八岁生日快乐！',
+  message: `${dedication.name}，${dedication.age}岁生日快乐！`,
   action: '许个愿吧', icon: 'wish', hint: '轻点小伙伴或夜空，放一朵烟花'
 };
 const wish = {
-  heading: 'Make a Wish', message: '闭上眼睛，许一个甜甜的愿望',
+  heading: 'Make a Wish', message: '闭上眼睛，许个生日愿望吧',
   action: '吹灭蜡烛', icon: 'wind', hint: '许好愿，就轻轻点一下蜡烛吧'
 };
 const finale = {
-  heading: 'Happy Birthday', message: '愿你永远自由，永远被爱',
-  action: '拆开情书', icon: 'envelope', hint: '我的愿望，刚好七个字'
+  heading: 'Happy Birthday', message: dedication.wish,
+  action: '打开生日信', icon: 'envelope', hint: '轻点相机，保存生日留影'
 };
 const state = {
   scene: intro, time: 0, start: 0, paused: reduced.matches, loaded: false, choice: null,
@@ -142,15 +147,15 @@ function change(scene) {
   document.querySelector('h1').textContent = scene.heading;
   byId('message').textContent = scene.message;
   canvas.setAttribute('aria-label', scene===finale
-    ? '烛光汇成一颗心，星星在心里一笔一笔写下「' + dedication.monogram + '」。我爱你。'
-    : '星光下的双层玫瑰生日蛋糕，点着写有 18 的金色蜡烛。轻点夜空会有烟花。');
+    ? `烛光汇成一颗心，星光中浮现出「${dedication.name}」。`
+    : `星光下的双层玫瑰生日蛋糕，点着数字为 ${dedication.age} 的金色蜡烛。轻点夜空会有烟花。`);
   byId('hint').textContent = scene.hint;
   action.querySelector('span').textContent = scene.action;
   action.querySelector('use').setAttribute('href','#'+scene.icon);
   const again = scene !== intro;
-  const sideLabel = again ? '重新点燃' : '给' + dedication.monogram + '的信';
-  read.querySelector('span').textContent = sideLabel;
-  control(read, sideLabel,again ? 'again' : 'envelope');
+  letterLabel.hidden = again;
+  relightLabel.hidden = !again;
+  control(read, (again ? relightLabel : letterLabel).textContent,again ? 'again' : 'envelope');
   melody.volume = scene === wish ? .36 : .64;
   paint();
 }
@@ -182,7 +187,7 @@ async function makePhoto() {
     const blob = await snapshot;
     if (!blob || note.open) return;
     const image = new Image();
-    image.alt = dedication.monogram + '的十八岁星愿夜生日留影';
+    image.alt = portraitTitle + '生日留影';
     image.src = URL.createObjectURL(blob);
     portrait.querySelector('img')?.remove();
     portrait.prepend(image);
@@ -289,16 +294,17 @@ for (const dialog of [portrait,note]) {
   dialog.addEventListener('close',schedule);
 }
 
-byId('letter-heading').textContent = '写给十八岁的' + dedication.monogram;
-byId('salutation').textContent = dedication.name + '，十八岁生日快乐！';
-byId('promise').textContent = '你名字里的「' + dedication.monogram + '」刚好七笔。我把愿望藏了进去，一笔一个字。';
+document.title = '给' + recipient + ' · 星愿之夜';
+document.querySelector('meta[name="description"]').content = intro.message + '许个愿，吹灭蜡烛，收下这份生日祝福。';
+portrait.querySelector('a').download = portraitTitle + '.png';
+byId('letter-heading').textContent = '写给' + recipient;
+letterLabel.querySelector('bdi').textContent = dedication.name;
 byId('my-wish').textContent = dedication.wish;
 for (const line of dedication.letter) {
   const para = document.createElement('p');
   para.textContent = line;
   byId('prose').append(para);
 }
-note.querySelector('.sign span').textContent = dedication.sign + ' ♡';
 document.addEventListener('keydown',event => {
   if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
@@ -331,7 +337,7 @@ window.addEventListener('pageshow',event=>{
 change(intro);
 refreshMotion();
 Promise.all([
-  cake.decode(),lake.decode(),
+  cake.decode(),digits.decode(),lake.decode(),
   document.fonts.load('72px "Great Vibes"'),
   document.fonts.load('20px "WenKai"')
 ]).then(()=>{
