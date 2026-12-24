@@ -12,30 +12,39 @@ const motion = byId('motion');
 const screenButton = byId('screen');
 const action = byId('action');
 const read = byId('read');
-const letterLabel = byId('letter-label');
-const relightLabel = byId('relight-label');
+const header = document.querySelector('header');
+const mark = header.querySelector('.mark');
+const nav = header.querySelector('nav');
+const footer = document.querySelector('footer');
 const photo = byId('photo');
 const note = byId('note');
 const portrait = byId('portrait');
+const snapshot = byId('snapshot');
+const savePhoto = portrait.querySelector('a');
+const sharePhoto = byId('share-photo');
+const photoHint = portrait.querySelector('.hint');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const recipient = `${dedication.age}岁的${dedication.name}`;
 const portraitTitle = `${dedication.name}的${dedication.age}岁星愿夜`;
 const intro = {
   heading: 'Happy Birthday',
   message: `${dedication.name}，${dedication.age}岁生日快乐！`,
-  action: '许个愿吧', icon: 'wish', hint: '轻点小伙伴或夜空，放一朵烟花'
+  action: '许个愿吧', icon: 'wish', hint: '轻点小伙伴或夜空，放一朵烟花',
+  side: '给' + dedication.name + '的信', short: '读信', sideIcon: 'envelope'
 };
 const wish = {
   heading: 'Make a Wish', message: '闭上眼睛，许个生日愿望吧',
-  action: '吹灭蜡烛', icon: 'wind', hint: '许好愿，就轻轻点一下蜡烛吧'
+  action: '吹灭蜡烛', icon: 'wind', hint: '许好愿，轻点蜡烛或横划烛火',
+  side: '返回首页', short: '返回', sideIcon: 'again'
 };
 const finale = {
   heading: 'Happy Birthday', message: dedication.wish,
-  action: '打开生日信', icon: 'envelope', hint: '轻点相机，保存生日留影'
+  action: '打开生日信', icon: 'envelope', hint: '轻点相机，保存生日留影',
+  side: '重新点燃', short: '重来', sideIcon: 'again'
 };
 const state = {
   scene: intro, time: 0, start: 0, paused: reduced.matches, loaded: false, choice: null,
-  frame: null, last: null, snap: false, lightAtBlow: 0, burstCount: 0
+  frame: null, last: null, snap: false, lightAtBlow: 0, burstCount: 0, wind: 1
 };
 
 function control(button, label, icon) {
@@ -83,7 +92,7 @@ function frameState() {
     heading: state.scene.heading, message: state.scene.message,
     age,
     light: state.scene === wish ? (frozen ? 1 : smooth(0,1,elapsed)) : state.lightAtBlow*(1-smooth(0,.72,age)),
-    still: state.paused
+    still: state.paused, wind: state.wind
   };
 }
 
@@ -120,8 +129,13 @@ function resize() {
   if (!width || !height) return;
   const density = min(window.devicePixelRatio || 1, 2.5, sqrt(3400000/(width*height)));
   const view = stage.view;
-  if (view?.w===width && view.h===height && view.ratio===density && stage.backgroundSource===lake.currentSrc) return;
-  stage.resize(width,height,density);
+  // 按实际控件边界为刘海、底部手势区和文字缩放留出空间。
+  const top = header.offsetTop + header.offsetHeight;
+  const bottom = height - footer.offsetTop;
+  const edge = max(mark.getBoundingClientRect().right,width-nav.getBoundingClientRect().left);
+  if (view?.w===width && view.h===height && view.ratio===density &&
+      view.top===top && view.bottom===bottom && view.edge===edge && stage.backgroundSource===lake.currentSrc) return;
+  stage.resize(width,height,density,{top,bottom,edge});
   stage.friends.places.forEach(({size},index)=>{
     const button = friendButtons[index];
     button.style.width = size*1.16+'px';
@@ -136,7 +150,8 @@ function refreshMotion() {
   schedule();
 }
 
-function change(scene) {
+function change(scene,wind=1) {
+  state.wind = wind;
   state.lightAtBlow = scene === finale ? frameState().light : 0;
   state.start = state.time;
   state.scene = scene;
@@ -152,10 +167,12 @@ function change(scene) {
   byId('hint').textContent = scene.hint;
   action.querySelector('span').textContent = scene.action;
   action.querySelector('use').setAttribute('href','#'+scene.icon);
-  const again = scene !== intro;
-  letterLabel.hidden = again;
-  relightLabel.hidden = !again;
-  control(read, (again ? relightLabel : letterLabel).textContent,again ? 'again' : 'envelope');
+  canvas.classList.toggle('wishing',scene === wish);
+  read.querySelector('.wide').textContent = scene.side;
+  read.querySelector('.short').textContent = scene.short;
+  control(read,scene.side,scene.sideIcon);
+  read.setAttribute('aria-haspopup',scene===intro ? 'dialog' : 'false');
+  action.setAttribute('aria-haspopup',scene===finale ? 'dialog' : 'false');
   melody.volume = scene === wish ? .36 : .64;
   paint();
 }
@@ -175,30 +192,65 @@ function advance() {
   }
 }
 
-async function makePhoto() {
-  if (!state.loaded || photo.disabled) return;
-  photo.disabled = true;
+let photoFile;
+
+function clearPhoto() {
+  if (savePhoto.hasAttribute('href')) URL.revokeObjectURL(savePhoto.href);
+  savePhoto.removeAttribute('href');
+  snapshot.removeAttribute('src');
+  photoFile = null;
+}
+
+function prepareShare(blob) {
+  sharePhoto.hidden = true;
+  if (!navigator.share || !navigator.canShare || !window.File) return;
   try {
-    const frame = frameState();
-    const early = frame.age>=0 && frame.age<inscriptionEnd;
-    if (early) stage.draw(state.time,{...frame,age:inscriptionEnd,light:0});
-    const snapshot = new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if (early) paint();
-    const blob = await snapshot;
-    if (!blob || note.open) return;
-    const image = new Image();
-    image.alt = portraitTitle + '生日留影';
-    image.src = URL.createObjectURL(blob);
-    portrait.querySelector('img')?.remove();
-    portrait.prepend(image);
-    portrait.querySelector('a').href=image.src;
-    openDialog(portrait);
+    const file = new File([blob],savePhoto.download,{type:blob.type});
+    if (navigator.canShare({files:[file]})) {
+      photoFile = file;
+      sharePhoto.hidden = false;
+    }
   } catch {
-    notice('无法生成照片，可以用系统截屏留住这一刻');
-  } finally {
-    photo.disabled = false;
+    // 部分内置浏览器不支持文件分享，保留保存和长按入口。
   }
 }
+
+async function makePhoto() {
+  if (!state.loaded || photo.hasAttribute('aria-busy')) return;
+  photo.setAttribute('aria-busy','true');
+  const scene = state.scene;
+  try {
+    const capture = stage.photo(state.time,frameState(),scene===intro ? dedication.wish : intro.message);
+    paint();
+    const blob = await capture;
+    if (!blob) throw new Error('照片生成失败');
+    if (note.open || state.scene!==scene) return;
+    snapshot.src = savePhoto.href = URL.createObjectURL(blob);
+    await snapshot.decode();
+    if (note.open || state.scene!==scene) return clearPhoto();
+    prepareShare(blob);
+    photoHint.textContent = '也可以长按图片保存';
+    photoHint.classList.remove('error');
+    openDialog(portrait);
+  } catch {
+    paint();
+    clearPhoto();
+    notice('无法生成照片，可以用系统截屏留住这一刻');
+  } finally {
+    photo.removeAttribute('aria-busy');
+  }
+}
+
+sharePhoto.addEventListener('click',async ()=>{
+  if (!photoFile) return;
+  try {
+    await navigator.share({files:[photoFile]});
+  } catch (error) {
+    if (error.name==='AbortError') return;
+    photoHint.classList.add('error');
+    photoHint.textContent = '分享失败，请先保存照片';
+  }
+});
 
 function refreshScreen() {
   const active = document.fullscreenElement || document.webkitFullscreenElement;
@@ -246,7 +298,35 @@ friendButtons.forEach((button,index)=>{
     paint();
   });
 });
-canvas.addEventListener('click', handleTap);
+// 横划和轻点共用画布。拖动结束后忽略浏览器补发的点击，避免再放一次烟花。
+let swipe = null;
+let dragged = false;
+canvas.addEventListener('pointerdown',event=>{
+  if (!event.isPrimary || event.button!==0) return;
+  dragged = false;
+  if (!state.loaded || state.scene!==wish) return;
+  swipe = {id:event.pointerId, start:scenePoint(event)};
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('lostpointercapture',event=>{
+  if (swipe?.id===event.pointerId) swipe = null;
+});
+canvas.addEventListener('pointerup',event=>{
+  if (swipe?.id!==event.pointerId) return;
+  const {start} = swipe;
+  swipe = null;
+  const end = scenePoint(event);
+  const dx = end.x-start.x, dy = end.y-start.y;
+  dragged = Math.hypot(dx,dy)>12;
+  if (state.scene!==wish || abs(dx)<32 || abs(dx)<abs(dy)) return;
+  if (stage.crossesFlame(start,end,state.time,state.paused)) {
+    firstTouch();
+    change(finale,Math.sign(dx));
+  }
+});
+canvas.addEventListener('click',event=>{
+  if (!dragged) handleTap(event);
+});
 canvas.addEventListener('pointermove', event => {
   if (!state.loaded) return;
   const {x: pointerX,y: pointerY} = scenePoint(event);
@@ -275,12 +355,7 @@ motion.addEventListener('click',()=>{
   refreshMotion();
 });
 photo.addEventListener('click',makePhoto);
-portrait.addEventListener('close',()=>{
-  const link = portrait.querySelector('a');
-  URL.revokeObjectURL(link.href);
-  link.removeAttribute('href');
-  portrait.querySelector('img')?.remove();
-});
+portrait.addEventListener('close',clearPhoto);
 screenButton.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 screenButton.addEventListener('click',toggleScreen);
 for (const type of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(type,refreshScreen);
@@ -296,9 +371,9 @@ for (const dialog of [portrait,note]) {
 
 document.title = '给' + recipient + ' · 星愿之夜';
 document.querySelector('meta[name="description"]').content = intro.message + '许个愿，吹灭蜡烛，收下这份生日祝福。';
-portrait.querySelector('a').download = portraitTitle + '.png';
+savePhoto.download = portraitTitle + '.png';
+snapshot.alt = portraitTitle + '生日留影';
 byId('letter-heading').textContent = '写给' + recipient;
-letterLabel.querySelector('bdi').textContent = dedication.name;
 byId('my-wish').textContent = dedication.wish;
 for (const line of dedication.letter) {
   const para = document.createElement('p');
@@ -325,7 +400,10 @@ reduced.addEventListener?.('change',event=>{
   if (event.matches!==state.paused) motion.click();
 });
 window.addEventListener('resize',resize);
-if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+if (window.ResizeObserver) {
+  const observer = new ResizeObserver(resize);
+  for (const element of [canvas,header,mark,nav,footer]) observer.observe(element);
+}
 lake.addEventListener('load',resize);
 window.addEventListener('pagehide',()=>{ melody.pause(); cancelAnimationFrame(state.frame); });
 window.addEventListener('pageshow',event=>{
@@ -342,6 +420,7 @@ Promise.all([
   document.fonts.load('20px "WenKai"')
 ]).then(()=>{
   state.loaded=true;
+  photo.disabled=false;
   resize();
   document.body.classList.add('painted');
   schedule();

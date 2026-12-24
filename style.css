@@ -39,6 +39,7 @@
   height: 100%;
 }
 #scene { touch-action: manipulation; cursor: crosshair; }
+#scene.wishing { touch-action: pan-y pinch-zoom; }
 body:not(.painted) #scene { visibility: hidden; }
 #gateau {
   position: absolute;
@@ -71,8 +72,20 @@ header, footer {
   pointer-events: none;
 }
 header { top: max(var(--space-stage), env(safe-area-inset-top)); }
-footer { bottom: max(var(--space-stage), env(safe-area-inset-bottom)); }
-nav, .mark, .actions {
+footer {
+  bottom: max(clamp(18px, 3.6dvh, 48px), env(safe-area-inset-bottom) + 10px);
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+footer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -30% -15% -100%;
+  background: linear-gradient(transparent, var(--color-shade) 54%, var(--color-paper));
+}
+nav, .mark {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -91,14 +104,15 @@ nav, .mark, .actions {
   .mark span { display: none; }
 }
 .actions {
-  position: absolute;
-  flex-direction: column;
-  width: 100%;
-  bottom: max(3.35%, calc(env(safe-area-inset-bottom) + var(--space-sm)));
-  gap: var(--space-sm);
-  text-align: center;
-  pointer-events: none;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  width: min(100%, 590px);
+  gap: clamp(16px, 3.2vw, 40px);
 }
+.actions .side:first-child { justify-self: end; }
+.actions .side:last-child { justify-self: start; }
+.short { display: none; }
 .hint {
   color: var(--color-muted);
   font-size: var(--text-sm);
@@ -156,12 +170,12 @@ button svg, .primary svg {
   gap: var(--space-xs);
   color: var(--color-peach);
 }
-#read { max-width: max(44px, 50% - 122px); }
-#read svg { flex: none; }
-#letter-label { display: flex; min-width: 0; }
-#letter-label bdi { overflow: hidden; text-overflow: ellipsis; }
+.actions .side { max-width: 100%; min-width: min(132px, 100%); }
+.side svg { flex: none; }
+.wide { overflow: hidden; text-overflow: ellipsis; }
+#photo[aria-busy="true"] svg { opacity: .5; }
 .primary {
-  background: linear-gradient(166deg, var(--color-peach), var(--color-accent));
+  background: linear-gradient(165deg, var(--color-peach), var(--color-accent) 90%);
   color: var(--color-accent-ink);
   box-shadow: 0 5px 30px var(--color-rose-shadow), inset 0 0 0 2px var(--color-outline);
   border: none;
@@ -186,7 +200,7 @@ button svg, .primary svg {
 }
 @media (hover: hover) {
   button:is(.circle,.side):not([aria-pressed="true"]):hover { background-color: var(--color-paper-3); }
-  .primary:hover { transform: translateY(-2px); }
+  .primary:hover, .side:hover { transform: translateY(-2px); }
 }
 button:active, .primary:active { transform: scale(.965); }
 button:focus-visible, .primary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 6px; }
@@ -207,7 +221,9 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog::backdrop {
-  background-color: color-mix(in oklab, var(--color-paper) 85%, transparent);
+  background-color: color-mix(in oklab, var(--color-paper) 76%, transparent);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
 }
 .close {
   position: absolute;
@@ -228,7 +244,7 @@ dialog::backdrop {
 #note .friends { width: min(196px, 22dvh); flex: none; margin: var(--space-md) auto var(--space-xs); }
 .seal { width: 44px; margin-left: auto; transform: rotate(-12deg); }
 @media (prefers-reduced-motion: no-preference) {
-  #portrait[open] { animation: reveal var(--dur-long) var(--ease-out); }
+  dialog[open] { animation: reveal var(--dur-long) var(--ease-out); }
   @keyframes reveal {
     from { opacity: .1; transform: translateY(12px) scale(.97); }
     to { opacity: 1; transform: none; }
@@ -246,6 +262,7 @@ article {
   margin-bottom: var(--space-sm);
   outline-offset: -4px;
   overflow: auto;
+  overflow-wrap: anywhere;
   max-height: 90dvh;
   scrollbar-width: thin;
   scrollbar-color: var(--color-rule) var(--color-letter);
@@ -276,9 +293,37 @@ article p + p, #prose { margin-top: var(--space-sm); }
   background: linear-gradient(90deg, transparent, var(--color-rule));
 }
 #my-wish::after { transform: rotate(180deg); }
-#portrait { text-align: center; }
-#portrait img { max-height: 69dvh; margin: 0 auto var(--space-lg); border-radius: 12px; }
+#portrait {
+  text-align: center;
+  border-radius: 20px;
+  border: 1px solid var(--color-outline);
+  background: linear-gradient(155deg, var(--color-paper-3), var(--color-paper-2) 50%, var(--color-paper));
+  padding: 0 var(--space-sm) var(--space-md);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+#portrait-heading {
+  font: 400 var(--text-lg)/58px var(--font-body);
+  color: var(--color-peach);
+}
+#portrait .close { top: 7px; right: 7px; background: transparent; border: 0; }
+#snapshot {
+  margin: auto;
+  max-height: min(70dvh, 100dvh - 212px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border-radius: 10px;
+  outline: 1px solid var(--color-outline);
+  outline-offset: -1px;
+}
+.photo-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-md);
+  margin: 20px 6px 6px;
+}
 #portrait .hint { margin-top: var(--space-sm); }
+@media (pointer: fine) {
+  #portrait .hint:not(.error) { display: none; }
+}
 .notice:not(:empty), noscript {
   position: absolute;
   top: 65%;
@@ -287,16 +332,34 @@ article p + p, #prose { margin-top: var(--space-sm); }
   padding: var(--space-sm) var(--space-md);
   color: var(--color-ink);
   background-color: var(--color-paper-3);
+  width: max-content;
+  max-width: 90%;
+  pointer-events: none;
   border-radius: 10px;
   text-align: center;
 }
 @media (max-width: 680px) {
   nav { gap: var(--space-xs); }
   .mark .friends { width: min(34vw, 126px); }
-  .actions { bottom: max(4.5%, calc(env(safe-area-inset-bottom) + var(--space-sm))); }
-  footer { bottom: calc(max(4.5%, calc(env(safe-area-inset-bottom) + var(--space-sm))) + 36px); }
-  .side { width: 44px; padding: 0; }
-  .side span { position: absolute; clip-path: inset(50%); }
+  .actions { width: min(100%, 420px); gap: var(--space-sm); }
+  .actions .side:first-child, .actions .side:last-child { justify-self: center; }
+  .actions .side {
+    min-width: 0;
+    width: 60px;
+    height: 50px;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1.3;
+    border: none;
+    background-color: transparent;
+    text-shadow: 0 1px 4px var(--color-shade);
+  }
+  .actions .side svg { width: 22px; height: 22px; }
+  .short { display: inline; }
+  .wide { display: none; }
+  #share-photo { padding-inline: var(--space-sm); }
   .primary { min-width: 0; padding-inline: var(--space-lg); height: 48px; font-size: 18px; }
   article { padding-inline: 28px; }
   #note .friends { width: min(46vw, 170px, 22dvh); }
@@ -308,20 +371,25 @@ article p + p, #prose { margin-top: var(--space-sm); }
 @media (max-width: 355px) {
   nav { gap: var(--space-2xs); }
   .primary { padding-inline: var(--space-md); }
+  .actions { gap: var(--space-xs); }
+  .actions .side { width: 48px; }
 }
 @media (max-height: 665px) {
   .primary { height: 44px; font-size: 17px; min-width: 0; padding-inline: var(--space-md); }
-  .actions { bottom: max(var(--space-sm), env(safe-area-inset-bottom)); gap: var(--space-xs); }
+  footer { bottom: max(var(--space-sm), env(safe-area-inset-bottom)); gap: var(--space-xs); }
   .hint { font-size: 13px; }
-  footer { bottom: max(39px, calc(27px + env(safe-area-inset-bottom))); }
 }
 @media (max-height: 515px) {
   #note .friends { width: 100px; }
   #night .hint { display: none; }
-  header { top: var(--space-xs); }
-  .actions, footer { bottom: max(var(--space-sm), env(safe-area-inset-bottom)); }
-  .side { width: 44px; padding: 0; }
-  .side span { position: absolute; clip-path: inset(50%); }
+  header { top: max(var(--space-xs), env(safe-area-inset-top)); }
+  footer { bottom: max(8px, env(safe-area-inset-bottom)); }
+  #portrait { padding-bottom: var(--space-sm); }
+  #portrait-heading { line-height: 46px; font-size: var(--text-md); }
+  #portrait .close { top: 1px; }
+  #snapshot { max-height: calc(100dvh - 176px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .photo-actions { margin-block: 12px 4px; }
+  #portrait .hint { margin-top: var(--space-xs); }
   .mark .friends { width: min(28vw, 102px); }
   nav { gap: var(--space-2xs); }
 }

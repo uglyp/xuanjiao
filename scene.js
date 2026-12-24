@@ -26,26 +26,29 @@ function flameTexture() {
   });
 }
 
-function layout(w,h,ratio) {
+function layout(w,h,ratio,{top=0,bottom=0,edge=0}={}) {
   const portrait = w/h < .9;
   const small = min(1.62, max(.67, min(w/515,h/770)));
   const compact = h<=515;
-  const heading = min(w*.132,h*.122);
-  const sameLine = (w-7*heading)*.5 > (w<=600 && compact ? 116 : 164)+max(16,w*.033);
-  const headY = sameLine ? h*(compact ? .024 : .042) : max(portrait ? h*.122 : 0,compact ? 58 : 76);
+  const ideal = min(w*.132,h*.122);
+  // 横屏时优先把标题放在两组控件之间，空间不足再换行。
+  const available = (w-2*(edge+10))/7;
+  const sameLine = available>=ideal*(compact ? .84 : 1);
+  const heading = sameLine ? min(ideal,available) : ideal;
+  const headY = sameLine ? h*(compact ? .024 : .042) : max(portrait ? h*.122 : 0,top+12,compact ? 58 : 76);
   const sub = min(27, max(compact ? 13 : 17, min(h*.028,w*.051)));
   const subY = headY + heading*1.19 + sub*1.19 + (portrait ? .009*h : 0);
-  const below = compact ? 70 : h<=665 ? 99 : max(h*.17,w<=680 ? 129 : 118);
+  const below = max(bottom+max(18,h*.038),h*.17);
   const room = h-below-subY-sub*.7;
   const size = max(48,min(w*.86,h*.55,room/1.23));
   const depth = min(size*.29,room-size);
   const y = subY+sub*.7+(room-size-depth)*.5;
-  return {w,h,ratio,portrait,small,heading,headY,sub,subY,size,y,x:w*.5,depth};
+  return {w,h,ratio,top,bottom,edge,portrait,small,heading,headY,sub,subY,size,y,x:w*.5,depth};
 }
 
 // 将题字和装饰预先绘在透明图层，动画中只合成已经排好的字。
 function titleLayer(view, heading, message, star) {
-  const {w,h,ratio,sub,subY,x,headY} = view;
+  const {w,ratio,sub,subY,x,headY} = view;
   return surface(w*ratio,(subY+sub*1.75)*ratio,c=>{
     c.scale(ratio,ratio);
     c.textAlign='center';
@@ -74,36 +77,41 @@ function titleLayer(view, heading, message, star) {
       stamp(c,star,p+side*fontSize*.114,mid-fontSize*.137,fontSize*.087,fontSize*.109);
       stamp(c,star,p+side*fontSize*.143,mid+fontSize*.082,fontSize*.053,fontSize*.065);
     }
-    c.save();
-    c.translate(x,subY);
-    c.textBaseline='middle';
-    c.font=sub+'px "WenKai", serif';
-    if ('letterSpacing' in c) c.letterSpacing=(sub*.12)+'px';
-    const line=min(c.measureText(message).width,w*.78);
-    c.fillStyle='#ffe6cb';
-    c.shadowBlur=9*ratio;
-    c.shadowColor='#2e0617';
-    c.fillText(message,0,0,line);
-    c.shadowBlur=0;
-    for (const side of [-1,1]) {
-      c.save();
-      c.scale(side,1);
-      const begin=line*.5+sub*.55;
-      const end=min(begin+sub*3.3,w*.47);
-      const ink=c.createLinearGradient(begin,0,end,0);
-      ink.addColorStop(0,'#ffdbabfc');
-      ink.addColorStop(1,'#ffbc9500');
-      c.strokeStyle=ink;
-      c.lineWidth=.88;
-      c.beginPath();
-      c.moveTo(begin,0);
-      c.lineTo(end,0);
-      c.stroke();
-      stamp(c,star,begin,0,sub*.36,sub*.36,1);
-      c.restore();
-    }
-    c.restore();
+    drawCaption(c,view,message,star,subY,sub);
   });
+}
+
+function drawCaption(c,{w,ratio},message,star,y,size) {
+  c.save();
+  c.translate(w/2,y);
+  c.textAlign='center';
+  c.textBaseline='middle';
+  c.font=size+'px "WenKai", serif';
+  if ('letterSpacing' in c) c.letterSpacing=(size*.12)+'px';
+  const line=min(c.measureText(message).width,w*.78);
+  c.fillStyle='#ffe6cb';
+  c.shadowBlur=9*ratio;
+  c.shadowColor='#2e0617';
+  c.fillText(message,0,0,line);
+  c.shadowBlur=0;
+  for (const side of [-1,1]) {
+    c.save();
+    c.scale(side,1);
+    const begin=line*.5+size*.55;
+    const end=min(begin+size*3.3,w*.47);
+    const ink=c.createLinearGradient(begin,0,end,0);
+    ink.addColorStop(0,'#ffdbabfc');
+    ink.addColorStop(1,'#ffbc9500');
+    c.strokeStyle=ink;
+    c.lineWidth=.88;
+    c.beginPath();
+    c.moveTo(begin,0);
+    c.lineTo(end,0);
+    c.stroke();
+    stamp(c,star,begin,0,size*.36,size*.36,1);
+    c.restore();
+  }
+  c.restore();
 }
 
 const inscriptionEnd = 4;
@@ -200,9 +208,9 @@ class BirthdayStage extends Sky {
     this.trail=[];
   }
 
-  resize(w,h,ratio) {
+  resize(w,h,ratio,bounds) {
     if (w<=0 || h<=0) return;
-    this.view=layout(w,h,ratio);
+    this.view=layout(w,h,ratio,bounds);
     this.canvas.width=Math.round(w*ratio);
     this.canvas.height=Math.round(h*ratio);
     this.c.setTransform(ratio,0,0,ratio,0,0);
@@ -226,6 +234,19 @@ class BirthdayStage extends Sky {
 
   cakeTop(time,still) {
     return this.view.y+(still ? 0 : sin(time*1.66)*this.view.size*.009);
+  }
+
+  crossesFlame(start,end,time,still) {
+    const {x,size}=this.view;
+    const top=this.cakeTop(time,still);
+    // 用整段手势和火苗的最短距离判断，快速划过时不依赖触摸采样率。
+    const dx=end.x-start.x, dy=end.y-start.y;
+    return candleWicks.some(wick=>{
+      const px=x+wick.x*size-start.x;
+      const py=top+(wick.y-.04)*size-start.y;
+      const t=clamp((px*dx+py*dy)/(dx*dx+dy*dy));
+      return Math.hypot(px-t*dx,py-t*dy)<=max(24,size*.095);
+    });
   }
 
   hitsCake(px,py,time,still) {
@@ -277,12 +298,12 @@ class BirthdayStage extends Sky {
     c.globalCompositeOperation='source-over';
   }
 
-  candles(c,x,y,size,t,intensity) {
+  candles(c,x,y,size,t,intensity,wind=1) {
     if (intensity<=.015) return;
     for (const [index,wick] of candleWicks.entries()) {
       const shimmer=sin(t*9.1+4*index)+.61*cos(t*15.35+index);
       const height=size*(.087+.0032*shimmer)*intensity;
-      const lean=.069*sin(7.72*t+index*3)-.052+1.12*(1-intensity);
+      const lean=.069*sin(7.72*t+index*3)-.052+wind*1.12*(1-intensity);
       const left=x+wick.x*size+sin(lean)*height*.45;
       const top=y+wick.y*size-cos(lean)*height*.45;
       c.globalCompositeOperation='lighter';
@@ -441,6 +462,17 @@ class BirthdayStage extends Sky {
     pen.restore();
   }
 
+  photo(time,frame,caption) {
+    const {h,y,size,depth,sub}=this.view;
+    const base=y+size+depth;
+    // 利用操作栏留出的湖面写下祝福，导出时始终显示完整的星光题字。
+    if (frame.age>=0 && frame.age<inscriptionEnd) {
+      this.draw(time,{...frame,age:inscriptionEnd,light:0});
+    }
+    drawCaption(this.c,this.view,caption,this.star,(base+h)/2,sub);
+    return new Promise(resolve=>this.canvas.toBlob(resolve,'image/png'));
+  }
+
   draw(time, stage) {
     const view=this.view;
     const {c}=this;
@@ -459,7 +491,7 @@ class BirthdayStage extends Sky {
       this.orbit(c,x,up,size,time,cake,false);
       c.globalCompositeOperation='source-over';
       stamp(c,this.layer,x,up+size*.5,size,size,cake);
-      this.candles(c,x,up,size,time,intensity);
+      this.candles(c,x,up,size,time,intensity,stage.wind);
       this.orbit(c,x,up,size,time,cake,true);
     }
     this.sparkles(c,x,up,size,time,.63+.37*cake);
