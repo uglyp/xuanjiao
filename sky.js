@@ -153,7 +153,12 @@ class Sky {
     const rand = randomSequence(154);
     this.plate = surface(w*ratio, h*ratio, c => {
       c.scale(ratio,ratio);
-      if (image.naturalWidth) c.drawImage(image, 0, 0, w, h);
+      if (image) {
+        c.drawImage(image, 0, 0, w, h);
+      } else {
+        c.fillStyle = '#34173f';
+        c.fillRect(0,0,w,h);
+      }
       const wash = c.createLinearGradient(0,0,0,h);
       for (const [t, tone] of [[0,'#0e031237'],[.46,'#1b062e1e'],[.64,'#24052766'],[.73,'#17062852'],[.89,'#120721d5'],[1,'#0d061af3']]) wash.addColorStop(t,tone);
       c.fillStyle = wash;
@@ -182,8 +187,10 @@ class Sky {
   sky(c, view, time, wish, finale) {
     const {w,h,small,portrait} = view;
     c.drawImage(this.plate,0,0,w,h);
-    c.fillStyle = 'rgba(15,4,30,' + (.49*wish+.27*finale) + ')';
-    c.fillRect(0,0,w,h);
+    if (wish || finale) {
+      c.fillStyle = 'rgba(15,4,30,' + (.49*wish+.27*finale) + ')';
+      c.fillRect(0,0,w,h);
+    }
     c.globalCompositeOperation = 'lighter';
     for (let i=0; i<(portrait ? 90 : 222); i++) {
       const {u,v,r,s,p,a} = this.points[i+277];

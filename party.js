@@ -18,19 +18,17 @@ const nav = header.querySelector('nav');
 const footer = document.querySelector('footer');
 const photo = byId('photo');
 const note = byId('note');
+const editor = byId('editor');
 const portrait = byId('portrait');
 const snapshot = byId('snapshot');
 const savePhoto = portrait.querySelector('a');
 const sharePhoto = byId('share-photo');
 const photoHint = portrait.querySelector('.hint');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const recipient = `${dedication.age}岁的${dedication.name}`;
-const portraitTitle = `${dedication.name}的${dedication.age}岁星愿夜`;
 const intro = {
   heading: 'Happy Birthday',
-  message: `${dedication.name}，${dedication.age}岁生日快乐！`,
   action: '许个愿吧', icon: 'wish', hint: '轻点小伙伴或夜空，放一朵烟花',
-  side: '给' + dedication.name + '的信', short: '读信', sideIcon: 'envelope'
+  short: '读信', sideIcon: 'envelope'
 };
 const wish = {
   heading: 'Make a Wish', message: '闭上眼睛，许个生日愿望吧',
@@ -38,7 +36,7 @@ const wish = {
   side: '返回首页', short: '返回', sideIcon: 'again'
 };
 const finale = {
-  heading: 'Happy Birthday', message: dedication.wish,
+  heading: 'Happy Birthday',
   action: '打开生日信', icon: 'envelope', hint: '轻点相机，保存生日留影',
   side: '重新点燃', short: '重来', sideIcon: 'again'
 };
@@ -97,7 +95,7 @@ function frameState() {
 }
 
 function paint() {
-  if (!state.loaded) return;
+  if (!stage.view) return;
   stage.draw(state.time,frameState());
   for (const {index,originX,originY} of stage.friends.poses) {
     friendButtons[index].style.transform = `translate(${originX}px, ${originY}px) translate(-50%, -50%)`;
@@ -107,7 +105,7 @@ function paint() {
 function schedule() {
   cancelAnimationFrame(state.frame);
   state.last = null;
-  if (state.loaded && !document.hidden && !state.paused && !note.open && !portrait.open) {
+  if (stage.view && !document.hidden && !state.paused && !document.querySelector('dialog[open]')) {
     state.frame = requestAnimationFrame(tick);
   }
 }
@@ -136,6 +134,11 @@ function resize() {
   if (view?.w===width && view.h===height && view.ratio===density &&
       view.top===top && view.bottom===bottom && view.edge===edge && stage.backgroundSource===lake.currentSrc) return;
   stage.resize(width,height,density,{top,bottom,edge});
+  if (!view) {
+    photo.disabled = false;
+    document.body.classList.add('painted');
+    schedule();
+  }
   stage.friends.places.forEach(({size},index)=>{
     const button = friendButtons[index];
     button.style.width = size*1.16+'px';
@@ -216,18 +219,20 @@ function prepareShare(blob) {
 }
 
 async function makePhoto() {
-  if (!state.loaded || photo.hasAttribute('aria-busy')) return;
+  if (!stage.view || photo.hasAttribute('aria-busy')) return;
   photo.setAttribute('aria-busy','true');
   const scene = state.scene;
+  const card = dedication;
+  const current = () => !note.open && !editor.open && state.scene===scene && card===dedication;
   try {
     const capture = stage.photo(state.time,frameState(),scene===intro ? dedication.wish : intro.message);
     paint();
     const blob = await capture;
     if (!blob) throw new Error('照片生成失败');
-    if (note.open || state.scene!==scene) return;
+    if (!current()) return;
     snapshot.src = savePhoto.href = URL.createObjectURL(blob);
     await snapshot.decode();
-    if (note.open || state.scene!==scene) return clearPhoto();
+    if (!current()) return clearPhoto();
     prepareShare(blob);
     photoHint.textContent = '也可以长按图片保存';
     photoHint.classList.remove('error');
@@ -279,7 +284,7 @@ function scenePoint(event) {
 }
 
 function handleTap(event) {
-  if (!state.loaded) return;
+  if (!stage.view) return;
   const {x: tapX,y: tapY} = scenePoint(event);
   if (state.scene !== finale && stage.hitsCake(tapX,tapY,state.time,state.paused)) {
     advance();
@@ -304,7 +309,7 @@ let dragged = false;
 canvas.addEventListener('pointerdown',event=>{
   if (!event.isPrimary || event.button!==0) return;
   dragged = false;
-  if (!state.loaded || state.scene!==wish) return;
+  if (!stage.view || state.scene!==wish) return;
   swipe = {id:event.pointerId, start:scenePoint(event)};
   canvas.setPointerCapture(event.pointerId);
 });
@@ -328,7 +333,7 @@ canvas.addEventListener('click',event=>{
   if (!dragged) handleTap(event);
 });
 canvas.addEventListener('pointermove', event => {
-  if (!state.loaded) return;
+  if (!stage.view) return;
   const {x: pointerX,y: pointerY} = scenePoint(event);
   canvas.style.cursor = state.scene!==finale && stage.hitsCake(pointerX,pointerY,state.time,state.paused) ? 'pointer' : 'crosshair';
   if (state.paused || stage.trail.length>50) return;
@@ -359,7 +364,7 @@ portrait.addEventListener('close',clearPhoto);
 screenButton.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 screenButton.addEventListener('click',toggleScreen);
 for (const type of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(type,refreshScreen);
-for (const dialog of [portrait,note]) {
+for (const dialog of [portrait,note,editor]) {
   dialog.querySelector('.close').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('click', event=>{
     if (event.target!==dialog) return;
@@ -369,19 +374,34 @@ for (const dialog of [portrait,note]) {
   dialog.addEventListener('close',schedule);
 }
 
-document.title = '给' + recipient + ' · 星愿之夜';
-document.querySelector('meta[name="description"]').content = intro.message + '许个愿，吹灭蜡烛，收下这份生日祝福。';
-savePhoto.download = portraitTitle + '.png';
-snapshot.alt = portraitTitle + '生日留影';
-byId('letter-heading').textContent = '写给' + recipient;
-byId('my-wish').textContent = dedication.wish;
-for (const line of dedication.letter) {
+function applyCard(card) {
+  const ageChanged = card.age!==dedication.age;
+  dedication = card;
+  intro.message = birthdayGreeting(card);
+  intro.side = '给' + card.name + '的信';
+  finale.message = card.wish;
+  const recipient = `${card.age}岁的${card.name}`;
+  const portraitTitle = `${card.name}的${card.age}岁星愿夜`;
+  document.title = '给' + recipient + ' · 星愿之夜';
+  document.querySelector('meta[name="description"]').content = intro.message + '许个愿，吹灭蜡烛，收下这份生日祝福。';
+  savePhoto.download = portraitTitle + '.png';
+  snapshot.alt = portraitTitle + '生日留影';
+  byId('letter-heading').textContent = '写给' + recipient;
+  byId('my-wish').textContent = card.wish;
+  stage.signed = false;
+  stage.text.clear();
+  if (ageChanged && stage.view) stage.prepareCake();
+  change(intro);
+}
+
+setupEditor(editor,applyCard);
+for (const line of defaults.letter) {
   const para = document.createElement('p');
   para.textContent = line;
   byId('prose').append(para);
 }
 document.addEventListener('keydown',event => {
-  if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
+  if (editor.open || event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
   if (key === 'm') music(!state.choice);
   if (note.open || portrait.open) return;
@@ -412,18 +432,22 @@ window.addEventListener('pageshow',event=>{
   schedule();
 });
 
-change(intro);
+applyCard(dedication);
 refreshMotion();
-Promise.all([
-  cake.decode(),digits.decode(),lake.decode(),
+// 字体和湖景可以晚于首帧就绪，弱网时先用系统字体和星空底色。
+Promise.allSettled([
   document.fonts.load('72px "Great Vibes"'),
   document.fonts.load('20px "WenKai"')
 ]).then(()=>{
-  state.loaded=true;
-  photo.disabled=false;
+  if (!stage.view) return;
+  stage.text.clear();
+  stage.signed = false;
+  paint();
+});
+
+Promise.all([cake.decode(),digits.decode()]).then(()=>{
+  state.loaded = true;
   resize();
-  document.body.classList.add('painted');
-  schedule();
 }).catch(()=>{
-  notice('资源加载失败，请使用浏览器重新打开完整的生日网页');
+  notice('蛋糕图片加载失败，请刷新页面重试');
 });

@@ -1,13 +1,16 @@
 // 数字图从 0 到 9 横向等分。蜡烛底部对齐蛋糕，火苗、点击和星光共用灯芯坐标。
-const candleDigits = String(dedication.age);
-const candleWidth = min(.17,.354/candleDigits.length);
-const candleHeight = min(.293,candleWidth*1.93);
-const candleTop = .431-candleHeight;
-const candleWicks = Array.from(candleDigits,(digit,index)=>({
-  digit: Number(digit),
-  x: (index-(candleDigits.length-1)/2)*candleWidth*.96,
-  y: candleTop+candleHeight*.056
-}));
+function candleLayout(age) {
+  const digits=String(age);
+  const width=min(.17,.354/digits.length);
+  const height=min(.293,width*1.93);
+  const top=.431-height;
+  const wicks=Array.from(digits,(digit,index)=>({
+    digit: Number(digit),
+    x: (index-(digits.length-1)/2)*width*.96,
+    y: top+height*.056
+  }));
+  return {width,height,top,wicks};
+}
 
 function flameTexture() {
   return surface(120, 200, c => {
@@ -33,7 +36,7 @@ function layout(w,h,ratio,{top=0,bottom=0,edge=0}={}) {
   const ideal = min(w*.132,h*.122);
   // 横屏时优先把标题放在两组控件之间，空间不足再换行。
   const available = (w-2*(edge+10))/7;
-  const sameLine = available>=ideal*(compact ? .84 : 1);
+  const sameLine = available>=ideal*(compact ? .84 : .90);
   const heading = sameLine ? min(ideal,available) : ideal;
   const headY = sameLine ? h*(compact ? .024 : .042) : max(portrait ? h*.122 : 0,top+12,compact ? 58 : 76);
   const sub = min(27, max(compact ? 13 : 17, min(h*.028,w*.051)));
@@ -215,21 +218,28 @@ class BirthdayStage extends Sky {
     this.canvas.height=Math.round(h*ratio);
     this.c.setTransform(ratio,0,0,ratio,0,0);
     this.c.imageSmoothingQuality='high';
-    this.background(this.image,this.view);
-    this.backgroundSource=this.image.currentSrc;
+    const lake=this.image.complete && this.image.naturalWidth ? this.image : null;
+    this.background(lake,this.view);
+    this.backgroundSource=lake?.currentSrc || '';
     this.friends.resize(this.view);
+    this.prepareCake();
+    this.text.clear();
+  }
+
+  prepareCake() {
+    const {width,height,top,wicks}=candleLayout(dedication.age);
+    this.wicks=wicks;
     // 启用缩小后的蛋糕纹理，避免每一帧缩放原始渲染图。
-    const size=this.view.size*ratio;
+    const size=this.view.size*this.view.ratio;
     this.layer=surface(size,size,c=>{
       c.imageSmoothingQuality='medium';
       if (this.cake.naturalWidth) c.drawImage(this.cake,0,0,size,size);
       const cell=this.digits.naturalWidth/10;
-      for (const {digit,x} of candleWicks) {
+      for (const {digit,x} of wicks) {
         c.drawImage(this.digits,digit*cell,0,cell,this.digits.naturalHeight,
-          (.5+x-candleWidth/2)*size,candleTop*size,candleWidth*size,candleHeight*size);
+          (.5+x-width/2)*size,top*size,width*size,height*size);
       }
     });
-    this.text.clear();
   }
 
   cakeTop(time,still) {
@@ -241,7 +251,7 @@ class BirthdayStage extends Sky {
     const top=this.cakeTop(time,still);
     // 用整段手势和火苗的最短距离判断，快速划过时不依赖触摸采样率。
     const dx=end.x-start.x, dy=end.y-start.y;
-    return candleWicks.some(wick=>{
+    return this.wicks.some(wick=>{
       const px=x+wick.x*size-start.x;
       const py=top+(wick.y-.04)*size-start.y;
       const t=clamp((px*dx+py*dy)/(dx*dx+dy*dy));
@@ -254,7 +264,7 @@ class BirthdayStage extends Sky {
     const height=(py-this.cakeTop(time,still))/size;
     if (height<.053 || height>.965) return false;
     if (height<.34) {
-      return candleWicks.some(wick=>abs(px-x-wick.x*size)<=max(22,size*.084));
+      return this.wicks.some(wick=>abs(px-x-wick.x*size)<=max(22,size*.084));
     }
     const halfWidth=min(.44,.29+(height-.34)*.29)*size;
     return abs(px-x)<=halfWidth;
@@ -300,7 +310,7 @@ class BirthdayStage extends Sky {
 
   candles(c,x,y,size,t,intensity,wind=1) {
     if (intensity<=.015) return;
-    for (const [index,wick] of candleWicks.entries()) {
+    for (const [index,wick] of this.wicks.entries()) {
       const shimmer=sin(t*9.1+4*index)+.61*cos(t*15.35+index);
       const height=size*(.087+.0032*shimmer)*intensity;
       const lean=.069*sin(7.72*t+index*3)-.052+wind*1.12*(1-intensity);
@@ -325,10 +335,12 @@ class BirthdayStage extends Sky {
       const base=y+s*(k ? .798 : .622);
       const tilt=k ? -.205 : .131;
       const curve=k ? .126 : .174;
+      // 星轨每帧采样数千次，复用坐标，避免为每个点创建数组。
+      let px,py;
       const place=(u,delta=0)=>{
         const a=cos(u);
-        const b=sin(u);
-        return [x+radius*a,base+s*(a*tilt+b*curve+delta)];
+        px=x+radius*a;
+        py=base+s*(a*tilt+sin(u)*curve+delta);
       };
       if (front && k===0) continue;
       const start=front ? .009 : Math.PI;
@@ -338,8 +350,8 @@ class BirthdayStage extends Sky {
         c.beginPath();
         for (let m=0;m<=86;m++) {
           const a=start+len*m/86;
-          const p=place(a,(j-2.5)*.0061*(1+sin(a*2-t*.87)*.71));
-          c.lineTo(...p);
+          place(a,(j-2.5)*.0061*(1+sin(a*2-t*.87)*.71));
+          c.lineTo(px,py);
         }
         c.lineWidth=(j===3 ? .00267 : .00113)*s;
         c.strokeStyle=j===3?'#ffddb1':'#ffa8ba';
@@ -351,7 +363,7 @@ class BirthdayStage extends Sky {
         const {p,v,r,a,u}=this.points[j+171];
         const angle=modulo(p+spin*(.58+u*.86),tau);
         if ((angle<Math.PI)!==front) continue;
-        const [px,py]=place(angle,(v-.5)*(.021+.089*r**5)*(1+.61*cos(angle*3-t)));
+        place(angle,(v-.5)*(.021+.089*r**5)*(1+.61*cos(angle*3-t)));
         const power=strength*(.25+.75*abs(sin(t*2+a*tau))**3);
         const d=(.004+.028*a**3)*s;
         stamp(c,j%3 ? this.warm : this.pink,px,py,d,d,power);
@@ -360,7 +372,7 @@ class BirthdayStage extends Sky {
       for (let j=0;j<3;j++) {
         const a=modulo(t*.824+j*tau/3+k,tau);
         if ((a<Math.PI)!==front) continue;
-        const [px,py]=place(a);
+        place(a);
         stamp(c,this.rose,px,py,s*.245,s*.134,.53*strength);
         stamp(c,this.warm,px,py,s*.145,s*.072,.93*strength);
         stamp(c,this.star,px,py,s*.046,s*.069,strength);
@@ -412,7 +424,7 @@ class BirthdayStage extends Sky {
       const endX=sin(th)**3*.465*k;
       const endY=-(13*cos(th)-5*cos(2*th)-2*cos(3*th)-cos(4*th)+1.6)*.029*k;
       const launch=sin(progress*Math.PI);
-      const wick=candleWicks[i%candleWicks.length];
+      const wick=this.wicks[i%this.wicks.length];
       const ax=x+(1-progress)*wick.x*s;
       const ay=cy+(1-progress)*(wick.y-.49)*s;
       const px=ax+scale*((endX+.016*(r-.5))*progress+launch*(a-.5)*.62);

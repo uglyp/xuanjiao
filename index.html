@@ -14,6 +14,7 @@
   <script defer src="friend-art.js"></script>
   <script defer src="friends.js"></script>
   <script defer src="scene.js"></script>
+  <script defer src="editor.js"></script>
   <script defer src="party.js"></script>
 </head>
 <body>
@@ -31,6 +32,8 @@
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3"/></symbol>
     <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M7 10H5q-2 0-2 2v8q0 2 2 2h14q2 0 2-2v-8q0-2-2-2h-2"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4M13 21h8"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="M10 14l4-4m-3-3 2-2a4.96 4.96 0 1 1 7 7l-3 3m-4 2-2 2a4.96 4.96 0 1 1-7-7l3-3"/></symbol>
   </svg>
   <audio id="melody" preload="metadata" src="assets/serenade.mp3" loop></audio>
   <main id="night">
@@ -51,6 +54,9 @@
       <div class="mark">
         <img class="friends" src="assets/letter-friends.svg" width="420" height="160" alt="Hello Kitty、邦尼兔和美乐蒂捧着一封信">
         <span>星愿之夜</span>
+        <button id="customize" aria-label="定制贺卡" aria-haspopup="dialog" title="定制贺卡">
+          <svg aria-hidden="true"><use href="#pen"/></svg>定制
+        </button>
       </div>
       <nav aria-label="画面和音乐">
         <button class="circle" id="sound" aria-pressed="false" aria-label="播放生日曲" title="播放生日曲"><svg aria-hidden="true"><use href="#music"/></svg></button>
@@ -83,6 +89,28 @@
     <p class="notice" role="status"></p>
     <noscript><style>nav, footer {display:none}</style>打开浏览器的 JavaScript 就能吹蜡烛、听生日曲和读信啦。</noscript>
   </main>
+  <dialog id="editor" aria-labelledby="editor-heading">
+    <button class="circle close" aria-label="取消定制" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    <h2 id="editor-heading">定制贺卡</h2>
+    <form autocomplete="off">
+      <div class="preview">
+        <span lang="en" aria-hidden="true">Happy Birthday</span>
+        <p id="preview-message"></p>
+      </div>
+      <div class="recipient-fields">
+        <label>收信人<input name="name" required placeholder="名字或昵称" enterkeyhint="next"></label>
+        <label>年龄<input name="age" required inputmode="numeric" pattern="[0-9]{1,3}" title="请输入 1 到 999 的整数" placeholder="1–999"></label>
+      </div>
+      <label>生日祝福<span id="wish-count"></span><input name="wish" aria-describedby="wish-count"></label>
+      <p class="hint" id="editor-hint">链接中会包含姓名、年龄和祝福语。</p>
+      <div class="editor-actions">
+        <button class="primary" type="submit"><svg aria-hidden="true"><use href="#wish"/></svg>应用贺卡</button>
+        <button class="side" id="copy-link" type="button"><svg aria-hidden="true"><use href="#link"/></svg>复制链接</button>
+      </div>
+      <p class="hint" id="copy-status" role="status"></p>
+      <input id="card-url" readonly aria-label="贺卡链接" hidden>
+    </form>
+  </dialog>
   <dialog id="note" aria-labelledby="letter-heading">
     <button class="circle close" aria-label="收好生日信" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button>
     <img class="friends" src="assets/letter-friends.svg" width="420" height="160" alt="">
